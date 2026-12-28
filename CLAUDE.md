@@ -29,6 +29,7 @@ Buyruqlar va tuzilma: [README.md](README.md). Nima quriladi, nima yo'q: [docs/SC
 - Baza xatolari logga so'rov parametrlarisiz yoziladi (`shared/database-error.ts`): ularda parol xeshi bo'lishi mumkin.
 - Testlarda klient `browser(t)` yoki `signUp(t)` orqali olinadi: har biri alohida IP, limitlar aralashmaydi.
 - API faqat JSON body qabul qiladi (CSRF himoyasi). `express.urlencoded` ni yoqmang.
+- `esbuild` ildizdagi `overrides` bilan bitta versiyada: aks holda `npm install` `tsx` ning binar faylini o'chirib yuboradi.
 - Vitest 3 da qoldirilgan: 5-versiya npm 11.5 da `npm i <paket>` dan keyin native modulini yo'qotadi.
 
 ## Hisoblar va a'zolar

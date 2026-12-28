@@ -62,7 +62,8 @@ export class DrizzleTableRepository extends TableRepository {
       })
       .from(pages)
       .leftJoin(pageProperties, eq(pageProperties.pageId, pages.id))
-      .where(eq(pages.parentId, databaseId));
+      .where(eq(pages.parentId, databaseId))
+      .orderBy(pages.position, pages.id);
     return rows.map(({ rowId, value }) => ({ rowId, value: value ?? undefined }));
   }
 

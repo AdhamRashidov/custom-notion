@@ -13,7 +13,7 @@ export abstract class TableRepository {
   abstract save(databaseId: string, table: Table): Promise<void>;
   /** Kamida bitta qiymati bor qatorlar. */
   abstract values(databaseId: string): Promise<Record<string, RowValues>>;
-  /** Barcha qatorlarning (trash'dagilar ham) bitta ustundagi qiymati. */
+  /** Barcha qatorlarning (trash'dagilar ham) bitta ustundagi qiymati, jadvaldagi tartibda. */
   abstract column(databaseId: string, propertyId: string): Promise<StoredValue[]>;
   abstract setColumn(propertyId: string, values: StoredValue[]): Promise<void>;
   /** Faqat berilgan kataklarni yozadi; `null` katakni bo'shatadi. */
