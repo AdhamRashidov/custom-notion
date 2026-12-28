@@ -17,16 +17,25 @@ const isDate = (value: PropertyValue): value is DateValue =>
 export const defaultStatus = ({ options }: Property): string | undefined =>
   (options.find((o) => o.group === 'todo') ?? options[0])?.id;
 
-/** Katakda ko'rinadigan qiymat: o'chirilgan variantlar tashlanadi, bo'sh Status o'z sukutini oladi. */
+/**
+ * Katakda ko'rinadigan qiymat: o'chirilgan variantlar tashlanadi, bo'sh Status o'z sukutini oladi.
+ * Qator boshqa joyda turganida ustun turi almashgan bo'lishi mumkin: mos kelmagan qiymat bo'sh katak.
+ */
 export function readValue(property: Property, stored?: PropertyValue): PropertyValue | undefined {
-  if (!hasOptions(property.type)) return stored === '' ? undefined : stored;
-  const known = (id: unknown) => property.options.some((o) => o.id === id);
-  if (Array.isArray(stored)) {
-    const ids = stored.filter(known);
-    return ids.length ? ids : undefined;
+  const { type, options } = property;
+  if (hasOptions(type)) {
+    const ids = [stored].flat().filter((id) => options.some((o) => o.id === id)) as string[];
+    if (type === 'multi_select') return ids.length ? ids : undefined;
+    return ids[0] ?? (type === 'status' ? defaultStatus(property) : undefined);
   }
-  if (known(stored)) return stored;
-  return property.type === 'status' ? defaultStatus(property) : undefined;
+  if (stored === undefined || stored === '') return undefined;
+  return hasShapeOf(type, stored) ? stored : undefined;
+}
+
+function hasShapeOf(type: PropertyType, value: PropertyValue): boolean {
+  if (type === 'date') return isDate(value);
+  if (type === 'number') return typeof value === 'number';
+  return typeof value === (type === 'checkbox' ? 'boolean' : 'string');
 }
 
 /** Qiymatning matn ko'rinishi: qidiruv, saralash va turni almashtirish shundan foydalanadi. */
@@ -39,14 +48,23 @@ export function valueText(property: Property, value: PropertyValue | undefined):
   return hasOptions(property.type) ? optionName(String(value)) : String(value);
 }
 
+const THOUSANDS = /^[-+]?\d{1,3}(,\d{3})+(\.|$)/;
+const DECIMAL = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i;
+
+/** "1,250.5" da vergul minglikni ajratadi, "1,5" da esa kasrni. */
+export function parseNumber(text: string): number | undefined {
+  const compact = text.replace(/\s/g, '');
+  const plain = THOUSANDS.test(compact) ? compact.replaceAll(',', '') : compact.replace(',', '.');
+  const number = Number(plain);
+  return DECIMAL.test(plain) && Number.isFinite(number) ? number : undefined;
+}
+
 const DATE_START = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?/;
 
 function parseText(type: PropertyType, text: string): PropertyValue | undefined {
   switch (type) {
-    case 'number': {
-      const number = Number(text.replace(/[\s,]/g, ''));
-      return text.trim() && Number.isFinite(number) ? number : undefined;
-    }
+    case 'number':
+      return parseNumber(text);
     case 'checkbox':
       return /^(yes|true|1)$/i.test(text.trim());
     case 'date': {
@@ -65,31 +83,46 @@ export const DEFAULT_STATUSES = [
 ] as const satisfies Omit<PropertyOption, 'id'>[];
 
 const MAX_CONVERTED_OPTIONS = 100;
+const OPTION_NAME_MAX = 80;
+
+/** Kesilgan joyda emoji yarmi qolib ketmasin: bunday matnni baza qabul qilmaydi. */
+const toOptionName = (text: string) =>
+  text
+    .trim()
+    .slice(0, OPTION_NAME_MAX)
+    .replace(/[\uD800-\uDBFF]$/, '')
+    .trim();
+
+function initialOptions(from: Property, type: PropertyType, createId: () => string) {
+  if (!hasOptions(type)) return [];
+  const inherited: PropertyOption[] = from.options.map(({ group, ...option }) =>
+    type === 'status' ? { ...option, group: group ?? 'todo' } : option,
+  );
+  return type === 'status' && inherited.length === 0
+    ? DEFAULT_STATUSES.map((status) => ({ ...status, id: createId() }))
+    : inherited;
+}
 
 export type Conversion = {
   options: PropertyOption[];
   /** Kiritilgan qiymatlar tartibida; o'tkazib bo'lmagani `undefined` */
   values: (PropertyValue | undefined)[];
-  /** Nechta to'ldirilgan katak bo'shab qoladi */
+  /** Nechta katak qiymatini butunlay yoki qisman yo'qotadi */
   lost: number;
 };
 
-/** Ustun turi almashganda qiymatlarni matn orqali yangi turga o'tkazadi. */
+/**
+ * Ustun turi almashganda qiymatlarni yangi turga o'tkazadi. Variantli turlar orasida variantning
+ * o'zi saqlanadi, qolganlari matn orqali o'tadi.
+ */
 export function convertValues(
   from: Property,
   type: PropertyType,
   stored: (PropertyValue | undefined)[],
   createId: () => string,
 ): Conversion {
-  const options: PropertyOption[] = !hasOptions(type)
-    ? []
-    : hasOptions(from.type)
-      ? from.options.map(({ group, ...option }) =>
-          type === 'status' ? { ...option, group: group ?? 'todo' } : option,
-        )
-      : type === 'status'
-        ? DEFAULT_STATUSES.map((status) => ({ ...status, id: createId() }))
-        : [];
+  const options: PropertyOption[] = initialOptions(from, type, createId);
+  const target: Property = { ...from, type, options };
 
   const optionId = (name: string): string | undefined => {
     const found = options.find((o) => o.name.toLowerCase() === name.toLowerCase());
@@ -105,28 +138,35 @@ export function convertValues(
     return option.id;
   };
 
-  const convert = (value: PropertyValue): PropertyValue | undefined => {
-    if (isComputed(type)) return undefined;
-    const text = valueText(from, value);
-    if (!hasOptions(type)) return parseText(type, text);
-    const names = type === 'multi_select' ? text.split(',') : [text];
-    const ids = names
-      .map((name) => name.trim().slice(0, 80))
-      .filter(Boolean)
-      .map(optionId)
-      .filter((id) => id !== undefined);
-    return type === 'multi_select' ? [...new Set(ids)] : ids[0];
+  const toOptions = (text: string) => {
+    const names = (type === 'multi_select' ? text.split(',') : [text])
+      .map((name) => name.trim())
+      .filter(Boolean);
+    const ids = names.map((name) => optionId(toOptionName(name))).filter((id) => id !== undefined);
+    const isComplete =
+      ids.length === names.length && names.every((name) => name.length <= OPTION_NAME_MAX);
+    return { value: type === 'multi_select' ? [...new Set(ids)] : ids[0], isComplete };
+  };
+
+  const convert = (value: PropertyValue) => {
+    if (isComputed(type)) return { value: undefined, isComplete: false };
+    if (!hasOptions(type)) {
+      return { value: parseText(type, valueText(from, value)), isComplete: true };
+    }
+    if (!hasOptions(from.type)) return toOptions(valueText(from, value));
+    const ids = [value].flat() as string[];
+    if (type === 'multi_select') return { value: ids, isComplete: true };
+    return { value: ids[0], isComplete: ids.length === 1 };
   };
 
   let lost = 0;
   const values = stored.map((raw) => {
-    const value = readValue(from, raw);
-    if (value === undefined) return undefined;
-    const converted = convert(value);
-    const target: Property = { ...from, type, options };
-    const valid = !isComputed(type) && valueSchema(target).safeParse(converted).success;
-    const kept = valid ? readValue(target, converted) : undefined;
-    if (kept === undefined) lost += 1;
+    const current = readValue(from, raw);
+    if (current === undefined) return undefined;
+    const { value, isComplete } = convert(current);
+    const isValid = value !== undefined && valueSchema(target).safeParse(value).success;
+    const kept = isValid ? readValue(target, value) : undefined;
+    if (kept === undefined || !isComplete) lost += 1;
     return kept;
   });
   return { options, values, lost };

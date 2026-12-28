@@ -2,7 +2,9 @@ import {
   convertValues,
   type Filter,
   type PageDto,
+  parseNumber,
   type Property,
+  readValue,
   type RowValues,
   type TableView,
 } from '@nova/shared';
@@ -168,4 +170,54 @@ it('tur almashganda nechta qiymat yo`qolishi sanaladi', () => {
   const multi = convert('multi_select', ['Uy, ish', 'ISH']);
   expect(multi.options.map((o) => o.name)).toEqual(['Uy', 'ish']);
   expect(multi.values).toEqual([['1', '2'], ['2']]);
+});
+
+describe('qiymatlarni o`qish va o`tkazish', () => {
+  let id = 0;
+  const convert = (
+    from: Property,
+    type: Property['type'],
+    values: Parameters<typeof convertValues>[2],
+  ) => convertValues(from, type, values, () => `yangi${++id}`);
+  const text: Property = { id: 't', name: 'T', type: 'text', options: [] };
+
+  it('ustun turiga mos kelmaydigan eski qiymat bo`sh katak', () => {
+    expect(readValue(date, 'hello')).toBeUndefined();
+    expect(readValue(number, 'hello')).toBeUndefined();
+    expect(readValue(text, day('2026-12-28'))).toBeUndefined();
+    expect(readValue(tags, 'x')).toEqual(['x']);
+    expect(readValue(status, ['tayyor'])).toBe('tayyor');
+  });
+  it('uzun matn variantga aylansa emoji bo`linmaydi va yo`qotish sanaladi', () => {
+    const { options, lost } = convert(text, 'select', ['a'.repeat(79) + '😀z', 'qisqa']);
+    expect(options.map((o) => o.name)).toEqual(['a'.repeat(79), 'qisqa']);
+    expect(lost).toBe(1);
+  });
+  it('variantli turlar orasida variantning o`zi saqlanadi', () => {
+    const select: Property = {
+      ...tags,
+      type: 'select',
+      options: [{ ...option('x'), name: 'Smith, John' }],
+    };
+    expect(convert(select, 'multi_select', ['x'])).toMatchObject({ values: [['x']], lost: 0 });
+    expect(convert(tags, 'select', [['x', 'y'], ['y']])).toMatchObject({
+      values: ['x', 'y'],
+      lost: 1,
+    });
+  });
+  it('variantsiz ustundan Status ochilsa sukutdagi holatlar qo`yiladi', () => {
+    expect(convert({ ...tags, options: [] }, 'status', [undefined]).options).toHaveLength(3);
+  });
+  it.each([
+    ['1,250.5', 1250.5],
+    ['1,5', 1.5],
+    ['1 000', 1000],
+    ['-3e2', -300],
+    [',', undefined],
+    ['0x10', undefined],
+    ['1,2,3', undefined],
+    ['1e999', undefined],
+  ])('son: %s', (input, expected) => {
+    expect(parseNumber(input)).toBe(expected);
+  });
 });

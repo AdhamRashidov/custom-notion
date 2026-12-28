@@ -158,7 +158,7 @@ export function PropertyMenu({ property, onRename, onFilterAdded, children }: Pr
           open
           onOpenChange={() => setConfirming(undefined)}
           title={`Change the type of “${property.name}”?`}
-          description={`${confirming.lost} ${confirming.lost === 1 ? 'value' : 'values'} can’t be converted and will be cleared. You can’t undo this.`}
+          description={`${confirming.lost} ${confirming.lost === 1 ? 'value' : 'values'} can’t be fully converted, so some data will be lost. You can’t undo this.`}
           confirmLabel="Change type"
           onConfirm={() => {
             setConfirming(undefined);

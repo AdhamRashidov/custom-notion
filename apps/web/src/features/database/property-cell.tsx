@@ -1,6 +1,12 @@
 'use client';
 
-import { hasOptions, isComputed, type Property, type PropertyValue } from '@nova/shared';
+import {
+  hasOptions,
+  isComputed,
+  parseNumber,
+  type Property,
+  type PropertyValue,
+} from '@nova/shared';
 import { ArrowUpRight, Check } from 'lucide-react';
 import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -82,9 +88,7 @@ const TEXT_INPUT = {
 
 function parseInput(property: Property, text: string): PropertyValue | null | undefined {
   if (!text.trim()) return null;
-  if (property.type !== 'number') return text;
-  const number = Number(text.replace(/[\s,]/g, ''));
-  return Number.isFinite(number) ? number : undefined;
+  return property.type === 'number' ? parseNumber(text) : text;
 }
 
 type Props = { property: Property; row: Row; wrap?: boolean };

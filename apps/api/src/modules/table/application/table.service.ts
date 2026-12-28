@@ -59,7 +59,14 @@ export class TableService {
   }
 
   removeProperty(id: string, propertyId: string, userId: string) {
-    return this.change(id, userId, (table) => table.removeProperty(propertyId));
+    return this.change(id, userId, async (table) => {
+      table.removeProperty(propertyId);
+      const cells = await this.tables.column(id, propertyId);
+      await this.tables.setColumn(
+        propertyId,
+        cells.map(({ rowId }) => ({ rowId, value: undefined })),
+      );
+    });
   }
 
   addOption(id: string, propertyId: string, option: PropertyOption, userId: string) {
