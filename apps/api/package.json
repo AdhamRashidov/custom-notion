@@ -4,11 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
+    "dev": "npm run -s db:check && tsx watch --env-file-if-exists=.env src/main.ts",
     "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "start": "NODE_ENV=production node --enable-source-maps --env-file-if-exists=.env dist/main.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "db:check": "tsx --env-file-if-exists=.env scripts/check-migrations.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env src/shared/infrastructure/database/migrate.ts",
     "db:migrate:prod": "NODE_ENV=production node --env-file-if-exists=.env dist/shared/infrastructure/database/migrate.js"
