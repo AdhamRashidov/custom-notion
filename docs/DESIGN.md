@@ -1,20 +1,20 @@
 # Dizayn o'lchovlari
 
-Haqiqiy Notion'dan (app.notion.com, yorug' mavzu, 1280px oyna) 2026-12-28 da o'lchangan. Qaysi qismi qurilishi: [SCOPE.md](SCOPE.md).
+Haqiqiy Notion'dan (app.notion.com, 1280px oyna) 2026-12-28 da o'lchangan. Qaysi qismi qurilishi: [SCOPE.md](SCOPE.md).
 
-## Ranglar (yorug')
+## Ranglar
 
-| Vazifasi                       | Qiymat                                 |
-| ------------------------------ | -------------------------------------- |
-| Asosiy matn                    | `rgb(44 44 43)`                        |
-| Sidebar qatori matni           | `rgb(95 94 89)`                        |
-| Ikkinchi darajali matn, ikonka | `rgb(125 122 117)`                     |
-| Placeholder                    | `rgb(161 158 153)`                     |
-| Sahifa foni                    | `rgb(255 255 255)`                     |
-| Sidebar foni                   | `rgb(249 248 247)`                     |
-| Sidebar o'ng chizig'i          | `rgb(240 239 237)`                     |
-| Tanlangan tab foni             | `rgb(33 27 23 / 0.05)`                 |
-| Asosiy tugma: fon / matn       | `rgb(39 131 222)` / `rgb(243 249 253)` |
+| Vazifasi                            | Yorug'                                 | Qorong'i                   |
+| ----------------------------------- | -------------------------------------- | -------------------------- |
+| Asosiy matn                         | `rgb(44 44 43)`                        | `rgb(240 239 237)`         |
+| Sidebar qatori matni                | `rgb(95 94 89)`                        | `rgb(188 186 182)`         |
+| Ikkinchi darajali matn (ustun nomi) | `rgb(125 122 117)`                     | `rgb(173 169 163)`         |
+| Qidiruv maydoni matni               | `rgb(161 158 153)`                     | `rgb(125 122 117)`         |
+| Sahifa foni                         | `rgb(255 255 255)`                     | `rgb(25 25 25)`            |
+| Sidebar foni                        | `rgb(249 248 247)`                     | `rgb(32 32 32)`            |
+| Sidebar o'ng chizig'i               | `rgb(240 239 237)`                     | `rgb(44 44 43)`            |
+| Tanlangan tab foni                  | `rgb(33 27 23 / 0.05)`                 | `rgb(255 255 255 / 0.055)` |
+| Asosiy tugma: fon / matn            | `rgb(39 131 222)` / `rgb(243 249 253)` | bir xil                    |
 
 ## Sidebar
 
@@ -37,6 +37,48 @@ Haqiqiy Notion'dan (app.notion.com, yorug' mavzu, 1280px oyna) 2026-12-28 da o'l
 - View settings paneli: o'ngda, sarlavhasi 12px qalinligi 500; qator 274×28, radius 6px, 14px matn, 29px qadam;
   o'ngda joriy qiymat va "›".
 
-## Hali o'lchanmagan
+- Ustun sarlavhasi 36px, 14px matn; qator taxminan 37px. Name ustuni 280px, yangi ustun 200px.
 
-Qorong'i mavzu, "/" menyusi, blok tutqichi va matn formatlash paneli, Table ko'rinishi, Filter va Sort oynalari.
+## Muharrir
+
+| Blok                   | Matn                     | Blok balandligi (1 qator)          |
+| ---------------------- | ------------------------ | ---------------------------------- |
+| Text                   | 16px/24px, 400           | 40px                               |
+| Heading 1              | 30px/39px, 600           | 79px                               |
+| Heading 2              | 24px/31.2px, 600         | 67px                               |
+| Heading 3              | 20px/26px, 600           | 58px                               |
+| Ro'yxat, to-do, toggle | 16px/24px, 400           | 30px (guruh chetida biroz ko'proq) |
+| Quote                  | 16px/24px, chapda chiziq | 40px                               |
+| Divider                | –                        | 13px                               |
+
+- Ichki daraja har safar 32px suriladi. Markdown belgilari: `#`…`####`, `-`, `1.`, `[]`, `>`, `"`, `---`, ` ``` `.
+- **"/" menyusi:** 324px keng, radius 10px, qator 32px, radius 6px. Blok ichida "Type to search" yozuvi chiqadi, pastida
+  "Close menu" (esc). Tartibi: Text, Heading 1–4, Bulleted, Numbered, To-do, Toggle, Page, Callout, Quote, Table,
+  Divider, Link to page, Image, Video, Audio, Code, File, Web bookmark, Table view, Board view.
+- **Blok tutqichi:** ustiga borilganda chapda "+" va "⋮⋮". Bosilsa blok ko'k bo'lib belgilanadi va qidiruvli menyu ochiladi:
+  Turn into, Color, Copy link, Duplicate (⌘D), Move to (⌘⇧P), Delete.
+- **Matn belgilanganda:** blok turi, rang, B, I, U, formatni tozalash, havola, chizilgan, kod, formula.
+- Sarlavhada Enter birinchi blokka o'tadi. Bo'sh ro'yxat qatorida Enter ro'yxatdan chiqaradi, ichkaridagisi avval bir
+  daraja tashqariga suriladi. Ochiq toggle'dan keyingi Enter uning ichiga yozadi.
+
+## Database xatti-harakati
+
+- Birinchi ustun qo'shilganda panelga filtr, saralash va qidiruv ikonkalari chiqadi.
+- **Ustun turlari:** Text, Number, Select, Multi-select, Status, Date, Person, Files, Checkbox, URL, Phone, Email, Formula,
+  Button, ID, Place, Created/Last edited time va by. (Ro'yxat o'rtasi to'liq ko'rilmagan.)
+- **Status:** uch guruh (To-do, In progress, Complete); yangi qatorga o'zi "Not started" qo'yiladi.
+- **Sana oynasi:** matnli kiritish, kalendar (tanlangan kun ko'k, bugun qizil doira), End date, Date format, Include time,
+  Remind (None, On day of event, 1 day / 2 days / 1 week before, hammasi 9:00), Clear.
+- **Muddat o'tishi:** eslatmasi bor o'tgan sana qizil va soat belgisi bilan chiqadi, status "Done" bo'lsa ham.
+  Eslatmasiz o'tgan sana oddiy rangda qoladi.
+- **Sana filtri:** Is, Is before, Is after, Is on or before, Is on or after, Is between, Is relative to today, Is empty,
+  Is not empty. Sukut bo'yicha "This week". Natija bo'sh bo'lsa "Edit filters" va "New page" tugmalari chiqadi.
+- **Ustun menyusi:** nom, Edit property, Change type, Filter, Sort, Calculate, Freeze, Hide, Wrap content, Insert left/right,
+  Duplicate va boshqalar.
+- **Qator ham sahifa:** ustiga borilganda OPEN tugmasi; o'ng yarmida sahifa ochiladi (sarlavha, xususiyatlar, muharrir).
+  Qator belgilansa ustida ommaviy tahrirlash paneli chiqadi.
+
+## Hali tekshirilmagan
+
+Saralash oynasi, boshqa turlar filtri, ustun kengligini o'zgartirish, sudrab ko'chirish, ⌘Z, nusxalash-qo'yish,
+eslatma bildirishnomasi.
