@@ -4,11 +4,11 @@ import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
 import {
   ConflictError,
   NotFoundError,
-  RateLimitedError,
   RuleViolationError,
 } from '../../../shared/domain/domain-error.js';
 import { WorkspaceService } from '../../workspace/application/workspace.service.js';
 import { PasswordHasher, RateLimiter, SessionRepository, UserRepository } from '../domain/ports.js';
+import { passwordChangeLimit } from '../domain/rate-limit.js';
 import { canResetPassword } from '../domain/session.js';
 import type { User } from '../domain/user.js';
 import { toUserDto } from './user.dto.js';
@@ -28,12 +28,13 @@ export class AccountService {
   async onboard(userId: string, input: OnboardingInput): Promise<WorkspaceDto> {
     const passwordHash = input.password ? await this.hasher.hash(input.password) : null;
     return this.uow.run(async () => {
-      const user = await this.load(userId);
+      const user = await this.lock(userId);
       const done = await this.users.completeOnboarding({
         ...user,
         name: input.name,
         useCase: input.useCase,
-        passwordHash: passwordHash ?? user.passwordHash,
+        // Mavjud parol faqat setPassword orqali, eskisi tekshirilib almashadi
+        passwordHash: user.passwordHash ?? passwordHash,
         onboardedAt: new Date(),
       });
       if (!done) throw new ConflictError('Your account is already set up');
@@ -52,6 +53,8 @@ export class AccountService {
     if (user.passwordHash) await this.assertCanReplace(user, sessionId, input.currentPassword);
     const passwordHash = await this.hasher.hash(input.newPassword);
     await this.uow.run(async () => {
+      const { passwordHash: latest } = await this.lock(userId);
+      if (latest !== user.passwordHash) throw new ConflictError('Your password was just changed');
       await this.users.update(userId, { passwordHash });
       await this.sessions.removeOthers(userId, sessionId);
     });
@@ -61,16 +64,21 @@ export class AccountService {
   private async assertCanReplace(user: User, sessionId: string, current?: string): Promise<void> {
     const session = await this.sessions.findById(sessionId);
     if (session && canResetPassword(session)) return;
-    if (!(await this.limiter.consume(`change-password:${user.id}`, 10, 900_000))) {
-      throw new RateLimitedError('Too many attempts. Try again in 15 minutes');
-    }
+    await this.limiter.consume(passwordChangeLimit(user.id));
     if (!(await this.hasher.verify(current ?? '', user.passwordHash))) {
       throw new RuleViolationError('Your current password is incorrect');
     }
   }
 
   private async load(userId: string): Promise<User> {
-    const user = await this.users.findById(userId);
+    return this.required(await this.users.findById(userId));
+  }
+
+  private async lock(userId: string): Promise<User> {
+    return this.required(await this.users.lockById(userId));
+  }
+
+  private required(user: User | null): User {
     if (!user) throw new NotFoundError('Account not found');
     return user;
   }

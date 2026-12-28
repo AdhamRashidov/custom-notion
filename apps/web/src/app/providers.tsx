@@ -5,19 +5,17 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { ThemeProvider } from 'next-themes';
 import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
+import { OfflineBanner } from '@/components/offline-banner';
 import { Toaster } from '@/components/ui/sonner';
-import { TooltipProvider } from '@/components/ui/tooltip';
 import { ApiError } from '@/lib/api-client';
+import { withNext } from '@/lib/routes';
 
-const isAuthPage = () => ['/login', '/signup'].includes(window.location.pathname);
-
-/** Sessiya tugagan bo'lsa login sahifasiga o'tkazadi. */
+/** Sessiya tugagan bo'lsa login sahifasiga o'tkazadi; kirgach shu sahifaga qaytiladi. */
 function handleExpired(error: Error): boolean {
-  if (!(error instanceof ApiError) || error.code !== 'UNAUTHENTICATED' || isAuthPage())
-    return false;
+  if (!(error instanceof ApiError) || error.code !== 'UNAUTHENTICATED') return false;
+  const { pathname, search } = window.location;
   // To'liq qayta yuklash ataylab: xotiradagi barcha foydalanuvchi ma'lumoti tozalanadi
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.assign('/login');
+  window.location.assign(withNext('/login', pathname + search));
   return true;
 }
 
@@ -45,7 +43,8 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-        <TooltipProvider>{children}</TooltipProvider>
+        {children}
+        <OfflineBanner />
         <Toaster position="bottom-center" />
       </ThemeProvider>
       <ReactQueryDevtools buttonPosition="bottom-right" />

@@ -1,10 +1,13 @@
 import { z } from 'zod';
+import { nameSchema } from './primitives.js';
+
+export const workspaceNameSchema = nameSchema('Enter a workspace name');
 
 export const WORKSPACE_ROLES = ['owner', 'member'] as const;
 export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
 
 export const workspaceInputSchema = z.object({
-  name: z.string().trim().min(1, 'Enter a workspace name').max(80),
+  name: workspaceNameSchema,
 });
 export type WorkspaceInput = z.infer<typeof workspaceInputSchema>;
 

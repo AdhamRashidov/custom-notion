@@ -1,5 +1,9 @@
 import { SignInFlow } from '@/features/auth/sign-in-flow';
+import { safePath } from '@/lib/routes';
 
-export default function SignupPage() {
-  return <SignInFlow mode="signup" />;
+type Props = { searchParams: Promise<{ next?: string }> };
+
+export default async function SignupPage({ searchParams }: Props) {
+  const { next } = await searchParams;
+  return <SignInFlow mode="signup" next={safePath(next)} />;
 }

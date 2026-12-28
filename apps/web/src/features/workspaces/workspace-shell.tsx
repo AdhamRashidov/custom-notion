@@ -2,7 +2,9 @@
 
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
+import { useSaveOnExit } from '@/features/pages/use-pages';
 import { Sidebar } from '@/features/sidebar/sidebar';
+import { useIsMobile } from '@/features/sidebar/use-is-mobile';
 import { useUiStore } from '@/lib/ui-store';
 
 export function WorkspaceShell({
@@ -15,11 +17,13 @@ export function WorkspaceShell({
   const setLastWorkspace = useUiStore((s) => s.setLastWorkspace);
   useEffect(() => setLastWorkspace(workspaceId), [workspaceId, setLastWorkspace]);
   const closeSidebar = useUiStore((s) => s.closeSidebar);
+  const isMobile = useIsMobile();
   const pathname = usePathname();
+  useSaveOnExit();
   // Telefonda sidebar kontent ustida ochiladi: sahifa tanlangach yopiladi
   useEffect(() => {
-    if (window.matchMedia('(max-width: 639px)').matches) closeSidebar();
-  }, [pathname, closeSidebar]);
+    if (isMobile) closeSidebar();
+  }, [pathname, isMobile, closeSidebar]);
   return (
     <div className="relative flex h-svh overflow-hidden">
       <Sidebar key={workspaceId} workspaceId={workspaceId} />

@@ -9,7 +9,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const data = join(root, '.local', 'postgres');
 const log = join(root, '.local', 'postgres.log');
 const PORT = '5433';
-const DATABASES = ['nova', 'nova_test'];
+const DATABASE = 'nova';
 
 function versionDirs(base, sub) {
   if (!existsSync(base)) return [];
@@ -71,9 +71,8 @@ if (command === 'start') {
     '-Atc',
     'select datname from pg_database',
   ]);
-  const existing = list.toString().split('\n');
-  for (const db of DATABASES) if (!existing.includes(db)) run('createdb', [...conn, db]);
-  console.log(`Postgres tayyor: postgres://nova@127.0.0.1:${PORT}/nova`);
+  if (!list.toString().split('\n').includes(DATABASE)) run('createdb', [...conn, DATABASE]);
+  console.log(`Postgres tayyor: postgres://nova@127.0.0.1:${PORT}/${DATABASE}`);
 } else if (command === 'stop') {
   if (isRunning()) run('pg_ctl', ['-D', data, '-m', 'fast', '-w', 'stop']);
   else console.log('Postgres ishlamayapti.');

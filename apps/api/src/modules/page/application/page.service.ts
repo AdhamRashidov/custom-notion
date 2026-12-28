@@ -1,14 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { createPageSchema, MovePageInput, PageDto, UpdatePageInput } from '@nova/shared';
-import type { z } from 'zod';
+import type { CreatePageCommand, MovePageInput, PageDto, UpdatePageInput } from '@nova/shared';
 import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
 import { NotFoundError, RuleViolationError } from '../../../shared/domain/domain-error.js';
 import { WorkspaceService } from '../../workspace/application/workspace.service.js';
-import { positionAfter, positionAtEnd } from '../domain/ordering.js';
-import { Page } from '../domain/page.js';
+import { type Sibling, type Slot, slotAfter, slotAtEnd } from '../domain/ordering.js';
+import { Page, pageInTrashError } from '../domain/page.js';
 import { PageRepository } from '../domain/page.repository.js';
-
-type CreateCommand = z.output<typeof createPageSchema>;
 
 function toDto(page: Page, isFavorite: boolean): PageDto {
   const s = page.snapshot;
@@ -21,6 +18,7 @@ function toDto(page: Page, isFavorite: boolean): PageDto {
     position: s.position,
     isFavorite,
     trashedAt: s.trashedAt?.toISOString() ?? null,
+    trashedRootId: s.trashedRootId,
     createdAt: s.createdAt.toISOString(),
     updatedAt: s.updatedAt.toISOString(),
   };
@@ -49,16 +47,15 @@ export class PageService {
     return this.view(await this.load(id, userId), userId);
   }
 
-  async create(workspaceId: string, input: CreateCommand, userId: string): Promise<PageDto> {
+  async create(workspaceId: string, input: CreatePageCommand, userId: string): Promise<PageDto> {
     await this.workspaces.requireMember(workspaceId, userId);
     return this.uow.run(async () => {
       await this.pages.lockTree(workspaceId);
       await this.assertParent(input.parentId, workspaceId);
-      const siblings = await this.pages.siblings(workspaceId, input.parentId);
       const page = Page.create({
         ...input,
         workspaceId,
-        position: positionAtEnd(siblings),
+        position: await this.takeSlot(workspaceId, input.parentId, slotAtEnd),
         createdBy: userId,
       });
       await this.pages.add(page);
@@ -66,25 +63,30 @@ export class PageService {
     });
   }
 
-  update(id: string, input: UpdatePageInput, userId: string): Promise<PageDto> {
-    return this.change(id, userId, async (page) => {
-      page.edit(input);
-      await this.pages.save(page);
-    });
+  /** Daraxtga tegmaydi, shuning uchun `lockTree` navbatida kutmaydi. */
+  async update(id: string, input: UpdatePageInput, userId: string): Promise<PageDto> {
+    await this.load(id, userId);
+    const page = await this.pages.edit(id, input);
+    if (!page) throw pageInTrashError();
+    return this.view(page, userId);
   }
 
   move(id: string, { parentId, afterId }: MovePageInput, userId: string): Promise<PageDto> {
     return this.change(id, userId, async (page) => {
-      const { workspaceId } = page.snapshot;
+      const { workspaceId, parentId: currentParentId } = page.snapshot;
       page.assertActive();
+      if (afterId === id && parentId === currentParentId) return;
       await this.assertParent(parentId, workspaceId);
       if (parentId && (await this.pages.isInSubtree(id, parentId))) {
         throw new RuleViolationError('A page cannot be moved inside itself');
       }
-      const siblings = await this.pages.siblings(workspaceId, parentId);
-      const others = siblings.filter((s) => s.id !== id);
-      page.place(parentId, positionAfter(others, afterId));
-      await this.pages.save(page);
+      const position = await this.takeSlot(workspaceId, parentId, (siblings) =>
+        slotAfter(
+          siblings.filter((s) => s.id !== id),
+          afterId,
+        ),
+      );
+      await this.pages.place(id, parentId, position);
     });
   }
 
@@ -102,41 +104,65 @@ export class PageService {
       await this.pages.restoreSubtree(id);
       const { parentId, workspaceId } = page.snapshot;
       const parent = parentId ? await this.pages.find(parentId) : null;
-      if (!parent?.isTrashed) return;
-      const restored = await this.reload(id);
-      restored.place(null, positionAtEnd(await this.pages.siblings(workspaceId, null)));
-      await this.pages.save(restored);
+      if (parent?.isTrashed) await this.placeAtRoot(id, workspaceId);
     });
   }
 
-  async remove(id: string, userId: string): Promise<void> {
-    const { workspaceId } = (await this.load(id, userId)).snapshot;
-    await this.uow.run(async () => {
-      await this.pages.lockTree(workspaceId);
-      (await this.reload(id)).assertTrashRoot();
+  /** Ostidagi alohida o'chirilgan sahifalar birga yo'qolmaydi: Trash'da mustaqil qoladi. */
+  remove(id: string, userId: string): Promise<void> {
+    return this.withTreeLock(id, userId, async (page) => {
+      page.assertTrashRoot();
+      for (const orphanId of await this.pages.separatelyTrashedUnder(id)) {
+        await this.placeAtRoot(orphanId, page.snapshot.workspaceId);
+      }
       await this.pages.remove(id);
     });
   }
 
-  setFavorite(id: string, favorite: boolean, userId: string): Promise<PageDto> {
-    return this.change(id, userId, async (page) => {
-      page.assertActive();
-      await this.pages.setFavorite(id, userId, favorite);
-    });
+  async setFavorite(id: string, favorite: boolean, userId: string): Promise<PageDto> {
+    const page = await this.load(id, userId);
+    page.assertActive();
+    await this.pages.setFavorite(id, userId, favorite);
+    return toDto(page, favorite);
   }
 
-  /** Ruxsatni tekshiradi, daraxtni qulflaydi va o'zgarishni yangi holat ustida bajaradi. */
-  private async change(
+  private change(
     id: string,
     userId: string,
     apply: (page: Page) => Promise<void>,
   ): Promise<PageDto> {
+    return this.withTreeLock(id, userId, async (page) => {
+      await apply(page);
+      return this.view(await this.reload(id), userId);
+    });
+  }
+
+  /** Ruxsatni tekshiradi, daraxtni qulflaydi va ishni sahifaning yangi holati ustida bajaradi. */
+  private async withTreeLock<T>(
+    id: string,
+    userId: string,
+    work: (page: Page) => Promise<T>,
+  ): Promise<T> {
     const { workspaceId } = (await this.load(id, userId)).snapshot;
     return this.uow.run(async () => {
       await this.pages.lockTree(workspaceId);
-      await apply(await this.reload(id));
-      return this.view(await this.reload(id), userId);
+      return work(await this.reload(id));
     });
+  }
+
+  /** Ro'yxatdan joy ajratadi va kerak bo'lsa qo'shnilarni qayta raqamlaydi. Faqat `lockTree` ostida. */
+  private async takeSlot(
+    workspaceId: string,
+    parentId: string | null,
+    findSlot: (siblings: Sibling[]) => Slot,
+  ): Promise<string> {
+    const slot = findSlot(await this.pages.siblings(workspaceId, parentId));
+    if (slot.renumbered.length > 0) await this.pages.renumber(slot.renumbered);
+    return slot.position;
+  }
+
+  private async placeAtRoot(id: string, workspaceId: string): Promise<void> {
+    await this.pages.place(id, null, await this.takeSlot(workspaceId, null, slotAtEnd));
   }
 
   private async load(id: string, userId: string): Promise<Page> {

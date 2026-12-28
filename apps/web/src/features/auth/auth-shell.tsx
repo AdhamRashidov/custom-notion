@@ -1,10 +1,10 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useHydrated } from '@/hooks/use-hydrated';
 import { APP_NAME } from '@/lib/config';
 
-type ShellProps = { title: string; subtitle: string; children: ReactNode };
+type ShellProps = { title: ReactNode; subtitle?: string; children: ReactNode };
 
 export function AuthShell({ title, subtitle, children }: ShellProps) {
   return (
@@ -29,49 +29,36 @@ export function AuthShell({ title, subtitle, children }: ShellProps) {
   );
 }
 
-type FieldProps = ComponentProps<typeof Input> & {
-  id: string;
-  label: string;
-  hint?: string;
-  error?: string;
-};
-
-export function Field({ id, label, hint, error, ...input }: FieldProps) {
-  const note = error ?? hint;
+export function AuthSkeleton() {
   return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        className="h-9 px-2.5 text-sm md:text-sm"
-        aria-invalid={Boolean(error)}
-        aria-describedby={note ? `${id}-note` : undefined}
-        {...input}
-      />
-      {note && (
-        <p
-          id={`${id}-note`}
-          role={error ? 'alert' : undefined}
-          className={error ? 'text-destructive text-xs' : 'text-muted-foreground text-xs'}
-        >
-          {note}
-        </p>
-      )}
-    </div>
+    <AuthShell title={<Skeleton className="h-7 w-3/4" />}>
+      <div aria-busy className="grid gap-3">
+        <Skeleton className="h-9 w-full" />
+        <Skeleton className="h-9 w-full" />
+      </div>
+    </AuthShell>
   );
 }
 
-export function FormError({ message }: { message?: string }) {
-  if (!message) return null;
+/**
+ * JS yuklanmasidan bosilsa brauzer formani o'zi yuborib, parolni URL'ga yozib qo'yadi.
+ * Tugma o'chiq turganda Enter ham formani yubormaydi.
+ */
+export function SubmitButton({ disabled, ...props }: ComponentProps<typeof Button>) {
+  const hydrated = useHydrated();
   return (
-    <p role="alert" className="text-destructive text-sm">
-      {message}
-    </p>
+    <Button
+      type="submit"
+      className="h-9 w-full text-sm"
+      disabled={!hydrated || disabled}
+      {...props}
+    />
   );
 }
 
-export function SubmitButton(props: ComponentProps<typeof Button>) {
-  return <Button type="submit" className="h-9 w-full text-sm" {...props} />;
+/** Parol menejerlari parolni qaysi hisobga saqlashni shundan biladi. */
+export function HiddenUsername({ email }: { email?: string }) {
+  return <input type="email" autoComplete="username" value={email ?? ''} readOnly hidden />;
 }
 
 export function TextButton(props: ComponentProps<'button'>) {

@@ -1,5 +1,6 @@
 import type { PipeTransform } from '@nestjs/common';
-import { z } from 'zod';
+import { idSchema } from '@nova/shared';
+import type { z } from 'zod';
 
 /** Kiruvchi ma'lumotni @nova/shared sxemasi bilan tekshiradi; ZodError'ni ErrorFilter ushlaydi. */
 export class ZodPipe<T extends z.ZodType> implements PipeTransform<unknown, z.output<T>> {
@@ -10,4 +11,4 @@ export class ZodPipe<T extends z.ZodType> implements PipeTransform<unknown, z.ou
   }
 }
 
-export const IdPipe = new ZodPipe(z.uuid('Invalid id'));
+export const IdPipe = new ZodPipe(idSchema);

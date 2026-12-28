@@ -1,14 +1,13 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { SessionDto, UserDto } from '@nova/shared';
 import { SessionRepository } from '../domain/ports.js';
+import { hashSecret } from '../domain/secret.js';
 import { openSession, shouldTouch, type SignInMethod } from '../domain/session.js';
 import type { User } from '../domain/user.js';
 import { toUserDto } from './user.dto.js';
 
-export type SignedIn = { user: UserDto; token: string };
-
-const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+export type SignedIn = { user: UserDto; token: string; expiresAt: Date };
 
 @Injectable()
 export class SessionService {
@@ -16,14 +15,14 @@ export class SessionService {
 
   async open(user: User, method: SignInMethod, userAgent: string | null): Promise<SignedIn> {
     const token = randomBytes(32).toString('base64url');
-    await this.sessions.add(
-      openSession({ userId: user.id, tokenHash: hashToken(token), method, userAgent }),
-    );
-    return { user: toUserDto(user), token };
+    const tokenHash = hashSecret(token);
+    const session = openSession({ userId: user.id, tokenHash, method, userAgent });
+    await this.sessions.add(session);
+    return { user: toUserDto(user), token, expiresAt: session.expiresAt };
   }
 
   async authenticate(token: string): Promise<{ user: UserDto; sessionId: string } | null> {
-    const found = await this.sessions.find(hashToken(token));
+    const found = await this.sessions.find(hashSecret(token));
     if (!found) return null;
     if (shouldTouch(found.session)) await this.sessions.touch(found.session.id);
     return { user: toUserDto(found.user), sessionId: found.session.id };

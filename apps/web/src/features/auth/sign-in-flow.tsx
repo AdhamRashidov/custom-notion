@@ -2,30 +2,24 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  CODE_LENGTH,
-  CODE_RESEND_SECONDS,
   type EmailInput,
   emailSchema,
   type PasswordLoginInput,
   passwordLoginSchema,
-  type VerifyCodeInput,
-  verifyCodeSchema,
+  type UserDto,
 } from '@nova/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Field, FormError } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { APP_NAME } from '@/lib/config';
-import { AuthShell, Field, FormError, SubmitButton, TextButton } from './auth-shell';
+import { withNext } from '@/lib/routes';
+import { AuthShell, HiddenUsername, SubmitButton, TextButton } from './auth-shell';
+import { CodeStep } from './code-step';
 import { GoogleLogo } from './google-logo';
-import {
-  useAuthStart,
-  usePasswordLogin,
-  useProviders,
-  useSendCode,
-  useVerifyCode,
-} from './use-auth';
+import { useAuthStart, usePasswordLogin, useProviders, useSendCode } from './use-auth';
 
 type Step = { name: 'email' } | { name: 'password' } | { name: 'code'; reset: boolean };
 
@@ -46,14 +40,17 @@ const COPY = {
   },
 } as const;
 
-type Props = { mode: keyof typeof COPY; googleFailed?: boolean };
+type Props = { mode: keyof typeof COPY; next: string; googleFailed?: boolean };
 
 /** Notion kabi: avval email, keyin hisobga qarab parol yoki emailga yuborilgan kod. */
-export function SignInFlow({ mode, googleFailed }: Props) {
+export function SignInFlow({ mode, next, googleFailed }: Props) {
+  const router = useRouter();
   const copy = COPY[mode];
   const [email, setEmail] = useState('');
   const [step, setStep] = useState<Step>({ name: 'email' });
   const editEmail = () => setStep({ name: 'email' });
+  // Yangi hisobda hali ochiladigan sahifa yo'q, shuning uchun onboarding'ga `next` berilmaydi
+  const enter = (user: UserDto) => router.replace(user.onboarded ? next : '/onboarding');
 
   return (
     <AuthShell title={copy.title} subtitle={copy.subtitle}>
@@ -62,9 +59,11 @@ export function SignInFlow({ mode, googleFailed }: Props) {
           <GoogleSection failed={googleFailed} />
           <EmailStep
             initial={email}
-            onDone={(value, next) => {
+            onDone={(value, method) => {
               setEmail(value);
-              setStep(next === 'password' ? { name: 'password' } : { name: 'code', reset: false });
+              setStep(
+                method === 'password' ? { name: 'password' } : { name: 'code', reset: false },
+              );
             }}
           />
         </>
@@ -73,15 +72,20 @@ export function SignInFlow({ mode, googleFailed }: Props) {
         <PasswordStep
           email={email}
           onEditEmail={editEmail}
+          onDone={enter}
           onCodeSent={(reset) => setStep({ name: 'code', reset })}
         />
       )}
       {step.name === 'code' && (
-        <CodeStep email={email} reset={step.reset} onEditEmail={editEmail} />
+        <CodeStep
+          email={email}
+          header={<EmailSummary email={email} onEdit={editEmail} />}
+          onDone={step.reset ? () => router.replace(withNext('/reset-password', next)) : enter}
+        />
       )}
       <p className="text-muted-foreground text-sm">
         {copy.question}{' '}
-        <Link className="text-primary hover:underline" href={copy.href}>
+        <Link className="text-link hover:underline" href={withNext(copy.href, next)}>
           {copy.link}
         </Link>
       </p>
@@ -96,7 +100,6 @@ function GoogleSection({ failed }: { failed?: boolean }) {
     <>
       <Button asChild variant="outline" className="h-9 text-sm">
         {/* API'ga to'liq o'tish kerak: u Google'ga yo'naltiradi */}
-        {}
         <a href="/api/v1/auth/google">
           <GoogleLogo /> Continue with Google
         </a>
@@ -152,11 +155,11 @@ function EmailSummary({ email, onEdit }: { email: string; onEdit: () => void }) 
 type PasswordStepProps = {
   email: string;
   onEditEmail: () => void;
+  onDone: (user: UserDto) => void;
   onCodeSent: (reset: boolean) => void;
 };
 
-function PasswordStep({ email, onEditEmail, onCodeSent }: PasswordStepProps) {
-  const router = useRouter();
+function PasswordStep({ email, onEditEmail, onDone, onCodeSent }: PasswordStepProps) {
   const login = usePasswordLogin();
   const sendCode = useSendCode();
   const { register, handleSubmit, formState } = useForm<PasswordLoginInput>({
@@ -168,14 +171,11 @@ function PasswordStep({ email, onEditEmail, onCodeSent }: PasswordStepProps) {
   return (
     <form
       noValidate
-      onSubmit={handleSubmit((input) =>
-        login.mutate(input, { onSuccess: () => router.replace('/') }),
-      )}
+      onSubmit={handleSubmit((input) => login.mutate(input, { onSuccess: onDone }))}
       className="grid gap-3"
     >
       <EmailSummary email={email} onEdit={onEditEmail} />
-      {/* Parol menejerlari parolni qaysi hisobga saqlashni shundan biladi */}
-      <input type="email" autoComplete="username" value={email} readOnly hidden />
+      <HiddenUsername email={email} />
       <Field
         id="password"
         type="password"
@@ -197,68 +197,5 @@ function PasswordStep({ email, onEditEmail, onCodeSent }: PasswordStepProps) {
         </TextButton>
       </div>
     </form>
-  );
-}
-
-type CodeStepProps = { email: string; reset: boolean; onEditEmail: () => void };
-
-function CodeStep({ email, reset, onEditEmail }: CodeStepProps) {
-  const router = useRouter();
-  const verify = useVerifyCode();
-  const { register, handleSubmit, formState } = useForm<VerifyCodeInput>({
-    resolver: zodResolver(verifyCodeSchema),
-    defaultValues: { email, code: '' },
-  });
-  const submit = handleSubmit((input) => {
-    if (verify.isPending) return;
-    verify.mutate(input, { onSuccess: () => router.replace(reset ? '/reset-password' : '/') });
-  });
-  return (
-    <form noValidate onSubmit={submit} className="grid gap-3">
-      <EmailSummary email={email} onEdit={onEditEmail} />
-      <Field
-        id="code"
-        label="Verification code"
-        hint="We sent a code to your inbox."
-        placeholder="Paste the 6-digit code"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        maxLength={CODE_LENGTH}
-        autoFocus
-        error={formState.errors.code?.message}
-        {...register('code', {
-          onChange: (e: { target: { value: string } }) => {
-            if (e.target.value.length === CODE_LENGTH) void submit();
-          },
-        })}
-      />
-      <FormError message={verify.error?.message} />
-      <SubmitButton disabled={verify.isPending}>Continue</SubmitButton>
-      <ResendButton email={email} />
-    </form>
-  );
-}
-
-function ResendButton({ email }: { email: string }) {
-  const sendCode = useSendCode();
-  const [seconds, setSeconds] = useState(CODE_RESEND_SECONDS);
-  const waiting = seconds > 0;
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(() => setSeconds((s) => s - 1), 1000);
-    return () => clearInterval(timer);
-  }, [waiting]);
-  return (
-    <div className="grid justify-items-start gap-1">
-      <TextButton
-        disabled={waiting || sendCode.isPending}
-        onClick={() =>
-          sendCode.mutate({ email }, { onSuccess: () => setSeconds(CODE_RESEND_SECONDS) })
-        }
-      >
-        {waiting ? `Resend in ${seconds}s` : 'Resend code'}
-      </TextButton>
-      <FormError message={sendCode.error?.message} />
-    </div>
   );
 }

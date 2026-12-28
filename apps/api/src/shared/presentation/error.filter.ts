@@ -5,10 +5,11 @@ import {
   HttpException,
   Logger,
 } from '@nestjs/common';
-import { type ApiFailure, ERROR_CODES, type ErrorCode } from '@nova/shared';
+import type { ApiFailure, ErrorCode } from '@nova/shared';
 import type { Response } from 'express';
 import { ZodError } from 'zod';
 import { DomainError } from '../domain/domain-error.js';
+import { describeError, isTemporary } from '../database-error.js';
 
 const STATUS: Record<ErrorCode, number> = {
   VALIDATION: 422,
@@ -18,6 +19,7 @@ const STATUS: Record<ErrorCode, number> = {
   CONFLICT: 409,
   RULE_VIOLATION: 400,
   RATE_LIMITED: 429,
+  UNAVAILABLE: 503,
   INTERNAL: 500,
 };
 
@@ -44,10 +46,14 @@ export class ErrorFilter implements ExceptionFilter {
     // Nest'ning o'z xatolari: mavjud bo'lmagan yo'l, buzuq JSON va h.k.
     if (error instanceof HttpException && error.getStatus() < 500) {
       const status = error.getStatus();
-      const code = status === 404 ? ERROR_CODES.NOT_FOUND : ERROR_CODES.RULE_VIOLATION;
+      const code = status === 404 ? 'NOT_FOUND' : 'RULE_VIOLATION';
       return { status, body: { code, message: error.message } };
     }
-    this.logger.error(error instanceof Error ? (error.stack ?? error.message) : String(error));
-    return { status: 500, body: { code: 'INTERNAL', message: 'Something went wrong' } };
+    this.logger.error(describeError(error));
+    if (isTemporary(error)) {
+      const message = 'The service is busy. Please try again in a moment';
+      return { status: STATUS.UNAVAILABLE, body: { code: 'UNAVAILABLE', message } };
+    }
+    return { status: STATUS.INTERNAL, body: { code: 'INTERNAL', message: 'Something went wrong' } };
   }
 }

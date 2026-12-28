@@ -14,3 +14,4 @@ coverage/
 .idea/
 .vscode/settings.json
 next-env.d.ts
+/images

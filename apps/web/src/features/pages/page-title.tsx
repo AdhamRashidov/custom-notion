@@ -1,67 +1,62 @@
 'use client';
 
-import type { PageDto } from '@nova/shared';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { PAGE_TITLE_MAX, type PageDto } from '@nova/shared';
+import { useRef } from 'react';
 import { useUpdatePage } from './use-pages';
 
 const SAVE_DELAY_MS = 500;
 const TEXT =
   'col-start-1 row-start-1 text-[40px] leading-[1.2] font-bold break-words whitespace-pre-wrap';
 
+/** Yangi qator o'rniga bo'shliq qo'yadi; DOM'ning o'zi o'zgartirilgani uchun kursor joyida qoladi. */
+function toSingleLine(input: HTMLTextAreaElement): string {
+  if (input.value.includes('\n')) {
+    const caret = input.selectionStart;
+    input.value = input.value.replaceAll('\n', ' ');
+    input.setSelectionRange(caret, caret);
+  }
+  return input.value;
+}
+
 /** Sidebar yozish bilan bir vaqtda yangilanadi, serverga esa to'xtagandan keyin saqlanadi. */
 export function PageTitle({ page }: { page: PageDto }) {
-  const { preview, save } = useUpdatePage(page);
-  const [draft, setDraft] = useState<string | null>(null);
-  const pending = useRef<string | null>(null);
+  const { edit, save } = useUpdatePage(page);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const value = draft ?? page.title;
 
   const flush = () => {
+    if (!timer.current) return;
     clearTimeout(timer.current);
-    if (pending.current === null) return;
-    save({ title: pending.current });
-    pending.current = null;
+    timer.current = undefined;
+    save();
   };
   const change = (title: string) => {
-    setDraft(title);
-    preview({ title });
-    pending.current = title;
+    edit({ title });
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, SAVE_DELAY_MS);
   };
 
-  const flushNow = useEffectEvent(flush);
-  useEffect(() => {
-    const onHide = () => flushNow();
-    window.addEventListener('pagehide', onHide);
-    return () => window.removeEventListener('pagehide', onHide);
-  }, []);
-
   return (
-    <h1 className="grid">
+    <h1 className="grid grid-cols-1">
       {/* Ko'rinmas nusxa textarea balandligini matnga moslab turadi */}
       <span aria-hidden className={`${TEXT} invisible`}>
-        {value || 'New page'}{' '}
+        {page.title || 'New page'}{' '}
       </span>
       <textarea
         aria-label="Page title"
         rows={1}
-        maxLength={500}
+        maxLength={PAGE_TITLE_MAX}
         autoFocus={!page.title}
-        value={value}
+        value={page.title}
         placeholder="New page"
         className={`${TEXT} placeholder:text-foreground/15 resize-none overflow-hidden bg-transparent outline-none`}
-        onChange={(e) => change(e.target.value.replace(/\n/g, ' '))}
+        onChange={(e) => change(toSingleLine(e.currentTarget))}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
             e.preventDefault();
             e.currentTarget.blur();
           }
         }}
-        onBlur={() => {
-          flush();
-          setDraft(null);
-        }}
+        onBlur={flush}
       />
     </h1>
   );

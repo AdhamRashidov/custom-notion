@@ -1,8 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { inArray, lt, lte, or, sql } from 'drizzle-orm';
+import { RateLimitedError } from '../../../shared/domain/domain-error.js';
 import { Database } from '../../../shared/infrastructure/database/database.js';
 import { rateLimits } from '../../../shared/infrastructure/database/schema.js';
 import { RateLimiter } from '../domain/ports.js';
+import type { Quota, RateLimit } from '../domain/rate-limit.js';
 
 /** Hisoblagich bazada: API bir nechta nusxada ishlasa ham limit umumiy. */
 @Injectable()
@@ -11,11 +13,26 @@ export class DrizzleRateLimiter extends RateLimiter {
     super();
   }
 
-  async consume(key: string, limit: number, windowMs: number): Promise<boolean> {
+  async consume({ quotas, message }: RateLimit): Promise<void> {
+    for (const quota of quotas) {
+      if (!(await this.take(quota))) throw new RateLimitedError(message);
+    }
+  }
+
+  async refund({ quotas }: RateLimit): Promise<void> {
+    const keys = quotas.map((quota) => quota.key);
+    await this.db.client
+      .update(rateLimits)
+      .set({ count: sql`greatest(${rateLimits.count} - 1, 0)` })
+      .where(inArray(rateLimits.key, keys));
+  }
+
+  /** Rad etilgan urinish hisoblagichni oshirmaydi, aks holda refund joy bo'shatmas edi. */
+  private async take({ key, limit, windowMs }: Quota): Promise<boolean> {
     const now = new Date();
     const resetsAt = new Date(now.getTime() + windowMs);
-    const expired = sql`${rateLimits.resetsAt} <= ${now.toISOString()}::timestamptz`;
-    const [row] = await this.db.client
+    const expired = lte(rateLimits.resetsAt, now);
+    const rows = await this.db.client
       .insert(rateLimits)
       .values({ key, count: 1, resetsAt })
       .onConflictDoUpdate({
@@ -24,12 +41,9 @@ export class DrizzleRateLimiter extends RateLimiter {
           count: sql`case when ${expired} then 1 else ${rateLimits.count} + 1 end`,
           resetsAt: sql`case when ${expired} then excluded.resets_at else ${rateLimits.resetsAt} end`,
         },
+        setWhere: or(expired, lt(rateLimits.count, limit)),
       })
-      .returning({ count: rateLimits.count });
-    return row !== undefined && row.count <= limit;
-  }
-
-  async reset(key: string): Promise<void> {
-    await this.db.client.delete(rateLimits).where(eq(rateLimits.key, key));
+      .returning({ key: rateLimits.key });
+    return rows.length > 0;
   }
 }

@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import type { PageDto, WorkspaceDto } from '@nova/shared';
@@ -60,12 +60,19 @@ type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
 
 export const newEmail = () => `${randomUUID()}@example.com`;
 
+/** Har bir klient alohida IP'dan keladi, shunda bitta testning limitlari boshqasiga ta'sir qilmaydi. */
+export const newIp = () => `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}`;
+
+/** Cookie'larni saqlaydigan brauzer; proksi ortidagi kabi IP'si X-Forwarded-For da keladi. */
+export const browser = ({ app }: TestApp, ip = newIp()) =>
+  request.agent(app.getHttpServer()).set('X-Forwarded-For', ip);
+
 /** Kod bilan kirib, onboarding'dan o'tgan foydalanuvchi klienti. */
-export async function signUp({ app, mailer }: TestApp, password?: string) {
-  const agent = request.agent(app.getHttpServer());
+export async function signUp(t: TestApp, password?: string) {
+  const agent = browser(t);
   const email = newEmail();
   await agent.post('/api/v1/auth/start').send({ email }).expect(200);
-  const code = mailer.codes.get(email);
+  const code = t.mailer.codes.get(email);
   await agent.post('/api/v1/auth/code/verify').send({ email, code }).expect(200);
   const profile = { name: 'Test', password, useCase: 'work', workspaceName: 'Test Space' };
   await agent.post('/api/v1/auth/onboarding').send(profile).expect(201);

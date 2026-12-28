@@ -1,6 +1,5 @@
 import type { NextConfig } from 'next';
-
-const API_URL = process.env.API_URL ?? 'http://127.0.0.1:4000';
+import { API_URL } from './src/lib/api-url';
 
 const config: NextConfig = {
   devIndicators: false, // sidebar'dagi Trash tugmasini to'sib qo'yadi; xatolar baribir ko'rinadi

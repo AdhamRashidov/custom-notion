@@ -1,4 +1,5 @@
 import type { AuthCode } from './auth-code.js';
+import type { RateLimit } from './rate-limit.js';
 import type { Session } from './session.js';
 import type { User } from './user.js';
 
@@ -9,6 +10,8 @@ export abstract class UserRepository {
   /** Email band bo'lsa mavjud foydalanuvchini qaytaradi. */
   abstract findOrAdd(user: User): Promise<User>;
   abstract findById(id: string): Promise<User | null>;
+  /** Tranzaksiya oxirigacha qatorni qulflaydi: parol shu orada almashib qolmaydi. */
+  abstract lockById(id: string): Promise<User | null>;
   abstract findByEmail(email: string): Promise<User | null>;
   abstract findByGoogle(subject: string): Promise<User | null>;
   abstract linkGoogle(userId: string, subject: string): Promise<void>;
@@ -29,18 +32,19 @@ export abstract class SessionRepository {
 }
 
 export abstract class AuthCodeRepository {
-  /** Shu emailning oldingi kodini almashtiradi. */
-  abstract replace(code: AuthCode): Promise<void>;
+  /** Brauzerning oldingi kodini almashtiradi; o'sha emailga hozirgina yuborilgani hali ishlasa false. */
+  abstract replace(code: AuthCode): Promise<boolean>;
   /** Urinishni hisoblaydi va xeshni qaytaradi; muddati yoki urinishlari tugagan bo'lsa null. */
-  abstract attempt(email: string): Promise<string | null>;
-  /** Kodni bir martalik ishlatadi; parallel so'rovlardan faqat bittasi true oladi. */
-  abstract consume(email: string, codeHash: string): Promise<boolean>;
+  abstract attempt(flowHash: string, email: string): Promise<string | null>;
+  /** Kodni o'chiradi; parallel so'rovlardan faqat bittasi true oladi. */
+  abstract consume(flowHash: string, codeHash: string): Promise<boolean>;
 }
 
 export abstract class RateLimiter {
-  /** Oynadagi limit tugagan bo'lsa false. */
-  abstract consume(key: string, limit: number, windowMs: number): Promise<boolean>;
-  abstract reset(key: string): Promise<void>;
+  /** Kvotalardan biri tugagan bo'lsa RateLimitedError tashlaydi. */
+  abstract consume(limit: RateLimit): Promise<void>;
+  /** Hisobga olinmasligi kerak bo'lgan bitta urinishni qaytaradi. */
+  abstract refund(limit: RateLimit): Promise<void>;
 }
 
 export abstract class PasswordHasher {

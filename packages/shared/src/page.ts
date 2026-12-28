@@ -1,15 +1,20 @@
 import { z } from 'zod';
+import { idSchema, textSchema } from './primitives.js';
 
-const title = z.string().max(500);
-const icon = z.string().min(1).max(32);
+export const PAGE_TITLE_MAX = 500;
+const title = textSchema(PAGE_TITLE_MAX);
+/** Bitta emoji (teri rangi, bayroq va ZWJ ketma-ketliklari bilan). */
+const icon = z.string().max(64).regex(new RegExp('^\\p{RGI_Emoji}$', 'v'), 'Choose an emoji');
 
 export const createPageSchema = z.object({
   /** null = workspace ildizi */
-  parentId: z.uuid().nullable().default(null),
+  parentId: idSchema.nullable().default(null),
   title: title.default(''),
   icon: icon.nullable().default(null),
 });
 export type CreatePageInput = z.input<typeof createPageSchema>;
+/** Sukut qiymatlari to'ldirilgan ko'rinishi */
+export type CreatePageCommand = z.output<typeof createPageSchema>;
 
 export const updatePageSchema = z
   .object({ title: title.optional(), icon: icon.nullable().optional() })
@@ -17,9 +22,9 @@ export const updatePageSchema = z
 export type UpdatePageInput = z.infer<typeof updatePageSchema>;
 
 export const movePageSchema = z.object({
-  parentId: z.uuid().nullable(),
+  parentId: idSchema.nullable(),
   /** Qaysi qo'shni sahifadan keyin turishi; null = ro'yxat boshi */
-  afterId: z.uuid().nullable(),
+  afterId: idSchema.nullable(),
 });
 export type MovePageInput = z.infer<typeof movePageSchema>;
 
@@ -33,6 +38,8 @@ export type PageDto = {
   position: string;
   isFavorite: boolean;
   trashedAt: string | null;
+  /** Qaysi sahifa bilan birga trash'ga tushgan; faqat o'sha sahifa tiklanadi yoki o'chiriladi */
+  trashedRootId: string | null;
   createdAt: string;
   updatedAt: string;
 };

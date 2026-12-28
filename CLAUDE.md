@@ -1,7 +1,12 @@
 # CLAUDE.md
 
-Notion'dan ilhomlangan SaaS. Maqsad: AI'dan tashqari har bir Notion funksiyasi, UI va mantiq bilan birga.
-Buyruqlar va tuzilma: [README.md](README.md).
+Notion'dan ilhomlangan SaaS. Maqsad: Notion'ning asosiy qismi, UI va mantiq bilan birga; AI va pullik funksiyalarsiz.
+Buyruqlar va tuzilma: [README.md](README.md). Nima quriladi, nima yo'q: [docs/SCOPE.md](docs/SCOPE.md). UI o'lchovlari: [docs/DESIGN.md](docs/DESIGN.md).
+
+## Git
+
+- Ish faqat `adham` branch'ida (dev muhit). `main` ga merge'ni loyiha egasi qiladi yoki AI faqat uning aniq ruxsati bilan.
+- Conventional Commits (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`).
 
 ## Arxitektura qoidalari
 
@@ -16,20 +21,30 @@ Buyruqlar va tuzilma: [README.md](README.md).
 ## Auth qoidalari
 
 - Hisob faqat email egaligi tasdiqlangach (kod yoki Google) yaratiladi; ochiq ro'yxatdan o'tish endpoint'i yo'q.
-- Kod 10 daqiqa, 5 urinish, bir martalik; soatiga 6 ta. Limitlar `rate_limits` jadvalida.
+- Kod uni so'ragan brauzerga bog'langan (`nova_flow` cookie), 10 daqiqa, 5 urinish, bir martalik.
+- Barcha limitlar bitta joyda: `identity/domain/rate-limit.ts`.
 - Parol eski parolsiz faqat so'nggi 15 daqiqada email kodi bilan ochilgan sessiyada almashadi; boshqa sessiyalar yopiladi.
+- Parolga tayanib yozadigan har bir amal foydalanuvchi qatorini qulflab, xeshni qayta tekshiradi.
+- Baza xatolari logga so'rov parametrlarisiz yoziladi (`shared/database-error.ts`): ularda parol xeshi bo'lishi mumkin.
+- Testlarda klient `browser(t)` yoki `signUp(t)` orqali olinadi: har biri alohida IP, limitlar aralashmaydi.
 - API faqat JSON body qabul qiladi (CSRF himoyasi). `express.urlencoded` ni yoqmang.
 - Vitest 3 da qoldirilgan: 5-versiya npm 11.5 da `npm i <paket>` dan keyin native modulini yo'qotadi.
 
 ## Sahifalar modeli
 
-- Daraxt `parent_id` + `position` (fractional index, `COLLATE "C"`). Qo'shnilar qayta raqamlanmaydi.
+- Daraxt `parent_id` + `position` (fractional index, `COLLATE "C"`). Qo'shnilar faqat kalit 200 belgidan oshganda qayta raqamlanadi.
 - Daraxtni o'zgartiruvchi har bir amal `lockTree` ostida bajariladi, aks holda sikl yoki takror kalit paydo bo'ladi.
+  Sarlavha, ikonka va sevimlilar daraxtga tegmaydi: ular qulfsiz yoziladi.
 - Trash butun daraxtga `trashed_root_id` qo'yadi; ro'yxatda faqat ildiz ko'rinadi va faqat u tiklanadi/o'chiriladi.
+  Ildiz butunlay o'chirilganda ostidagi alohida o'chirilgan sahifalar Trash'da mustaqil qoladi.
 
 ## Web
 
 - Server holati TanStack Query'da, brauzer UI holati `lib/ui-store.ts` da.
 - API'ga `/api/*` rewrite orqali murojaat qilinadi; sessiya httpOnly cookie'da, tokenga JS'dan tegilmaydi.
+- Saqlanmagan sahifa tahrirlari `features/pages/page-drafts.ts` da: server ro'yxati ustidan qo'yiladi, faqat saqlangach o'chadi.
+- Komponent yo'qolgandan keyin ham kerak ish (navigatsiya, toast) `mutate` ga emas, `useMutation` ning o'ziga yoziladi.
+- Ichki manzillar `lib/routes.ts` orqali; `?next=` faqat `safePath` dan o'tkaziladi (ochiq redirect bo'lmasin).
+- Auth formalarida `SubmitButton`: hydration'gacha o'chiq, aks holda parol URL'ga tushishi mumkin.
 - Ranglar faqat `globals.css` tokenlari orqali. Loading = Skeleton, Error = qayta urinish tugmasi, Empty holati majburiy.
 - UI matnlari ingliz tilida (Notion kabi), kod izohlari va hujjatlar o'zbekcha.

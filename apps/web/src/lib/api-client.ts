@@ -2,12 +2,10 @@ import type { ApiFailure, ApiResponse, ErrorCode } from '@nova/shared';
 
 export class ApiError extends Error {
   readonly code: ErrorCode;
-  readonly fields: Record<string, string>;
 
-  constructor({ code, message, fields }: ApiFailure['error']) {
+  constructor({ code, message }: ApiFailure['error']) {
     super(message);
     this.code = code;
-    this.fields = fields ?? {};
   }
 }
 

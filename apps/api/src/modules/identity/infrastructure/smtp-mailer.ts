@@ -10,7 +10,7 @@ export class SmtpMailer extends Mailer {
 
   async sendCode(email: string, code: string): Promise<void> {
     if (!this.transport) {
-      // Production'da SMTP_URL majburiy (config/env.ts), bu yo'l faqat dev uchun
+      // Lokal bo'lmagan WEB_URL uchun SMTP_URL majburiy (config/env.ts), bu yo'l faqat dev uchun
       this.logger.warn(`SMTP sozlanmagan. ${email} uchun kirish kodi: ${code}`);
       return;
     }

@@ -1,7 +1,7 @@
 import type { PageDto, SessionDto, UserDto, WorkspaceDto } from '@nova/shared';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { newEmail, signUp, startApp, type TestApp } from './helpers.js';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { browser, newEmail, signUp, startApp, type TestApp } from './helpers.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -9,8 +9,12 @@ beforeAll(async () => {
 });
 afterAll(() => t.app.close());
 
+/** Har testda yangi brauzer: cookie'lari ham, IP'si ham alohida. */
+let web: ReturnType<typeof browser>;
+beforeEach(() => void (web = browser(t)));
+
 const http = () => request(t.app.getHttpServer());
-const post = (path: string, body: object) => http().post(`/api/v1/auth/${path}`).send(body);
+const post = (path: string, body: object) => web.post(`/api/v1/auth/${path}`).send(body);
 const PASSWORD = 'correct-horse';
 const wrongOf = (code: string) => (code === '000000' ? '111111' : '000000');
 
@@ -22,9 +26,9 @@ async function requestCode(email: string): Promise<string> {
 describe('email kodi', () => {
   it("yangi foydalanuvchini yaratadi va onboarding'dan o'tkazadi", async () => {
     const email = newEmail();
-    const agent = request.agent(t.app.getHttpServer());
+    const agent = web;
     const code = await requestCode(email);
-    const res = await agent.post('/api/v1/auth/code/verify').send({ email, code }).expect(200);
+    const res = await post('code/verify', { email, code }).expect(200);
     expect(res.headers['set-cookie']?.[0]).toMatch(/HttpOnly.*SameSite=Lax/);
     expect(res.body.data).toEqual({
       id: expect.any(String),
@@ -121,11 +125,62 @@ describe('parol', () => {
     const user = await signUp(t, PASSWORD);
     const { email } = user;
     await post('code', { email }).expect(200);
-    const device = request.agent(t.app.getHttpServer());
     const code = t.mailer.codes.get(email);
-    await device.post('/api/v1/auth/code/verify').send({ email, code }).expect(200);
-    await device.put('/api/v1/auth/password').send({ newPassword: 'brand-new-pw' }).expect(200);
+    await post('code/verify', { email, code }).expect(200);
+    await web.put('/api/v1/auth/password').send({ newPassword: 'brand-new-pw' }).expect(200);
     await post('login', { email, password: 'brand-new-pw' }).expect(200);
+  });
+
+  it('onboarding mavjud parolni eski parolsiz almashtirmaydi', async () => {
+    const email = newEmail();
+    const code = await requestCode(email);
+    await post('code/verify', { email, code }).expect(200);
+    await web.put('/api/v1/auth/password').send({ newPassword: PASSWORD }).expect(200);
+
+    const device = browser(t); // method = password, tiklash huquqi yo'q
+    await device.post('/api/v1/auth/login').send({ email, password: PASSWORD }).expect(200);
+    await device.put('/api/v1/auth/password').send({ newPassword: 'attacker-pw' }).expect(400);
+    await device.post('/api/v1/auth/onboarding').send({
+      name: 'X',
+      password: 'attacker-pw',
+      useCase: 'work',
+      workspaceName: 'X',
+    });
+    await post('login', { email, password: PASSWORD }).expect(200);
+  });
+
+  it('almashganda parallel ketayotgan eski parolli login sessiyasi tirik qolmaydi', async () => {
+    const { email, agent } = await signUp(t, PASSWORD);
+    let changed = false;
+    const change = agent
+      .put('/api/v1/auth/password')
+      .send({ newPassword: 'brand-new-pw' })
+      .then((r) => {
+        changed = true;
+        return r;
+      });
+    const logins: Promise<request.Response>[] = [];
+    while (!changed && logins.length < 9) {
+      logins.push(post('login', { email, password: PASSWORD }).then((r) => r));
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    expect((await change).status).toBe(200);
+    const cookies = (await Promise.all(logins))
+      .filter((r) => r.status === 200)
+      .map((r) => r.headers['set-cookie']![0]!.split(';')[0]!);
+    const alive = [];
+    for (const cookie of cookies) {
+      alive.push((await http().get('/api/v1/auth/me').set('Cookie', cookie)).status);
+    }
+    expect(alive).not.toContain(200);
+  });
+
+  it("ikki parallel almashtirishdan faqat bittasi o'tadi", async () => {
+    const { agent } = await signUp(t, PASSWORD);
+    const change = (newPassword: string) =>
+      agent.put('/api/v1/auth/password').send({ newPassword });
+    const results = await Promise.all([change('new-password-1'), change('new-password-2')]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
   });
 });
 
@@ -161,6 +216,14 @@ describe('Google', () => {
     await agent.get('/api/v1/auth/google').expect(302);
     await agent.get(`${callback}evil`).expect(302);
     await agent.get('/api/v1/auth/me').expect(401);
+  });
+
+  it("Google'ga ulanib bo'lmasa brauzer JSON emas, login sahifasini ko'radi", async () => {
+    const start = vi.spyOn(t.google, 'start').mockRejectedValueOnce(new Error('discovery failed'));
+    const res = await http().get('/api/v1/auth/google');
+    start.mockRestore();
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toContain('/login?error=google');
   });
 });
 
@@ -211,6 +274,19 @@ describe('umumiy himoya', () => {
       .type('form')
       .send({ email, password: PASSWORD })
       .expect(422);
+  });
+
+  it('ismdagi null bayt 500 emas, 422', async () => {
+    const { agent } = await signUp(t);
+    await agent.patch('/api/v1/auth/me').send({ name: 'a\u0000b' }).expect(422);
+  });
+
+  it("framework'ni oshkor qilmaydi, nosniff va no-store beradi", async () => {
+    const { agent } = await signUp(t);
+    const { headers } = await agent.get('/api/v1/auth/me').expect(200);
+    expect.soft(headers['x-powered-by']).toBeUndefined();
+    expect.soft(headers['x-content-type-options']).toBe('nosniff');
+    expect.soft(headers['cache-control']).toContain('no-store');
   });
 
   it("javoblarda maxfiy maydonlar yo'q", async () => {

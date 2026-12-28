@@ -8,9 +8,10 @@ import {
   updateProfileSchema,
   type UserDto,
 } from '@nova/shared';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
+import { Field, FormError } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -20,7 +21,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Field, FormError } from './auth-shell';
+import { HiddenUsername } from './auth-shell';
 import { deviceName } from './device-name';
 import {
   useMe,
@@ -30,13 +31,19 @@ import {
   useUpdateProfile,
 } from './use-auth';
 
-type Props = { open: boolean; onOpenChange: (open: boolean) => void };
+type Props = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+} & Pick<ComponentProps<typeof DialogContent>, 'onCloseAutoFocus'>;
 
-export function AccountDialog({ open, onOpenChange }: Props) {
+export function AccountDialog({ open, onOpenChange, onCloseAutoFocus }: Props) {
   const { data: me } = useMe();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-lg">
+      <DialogContent
+        className="max-h-[85svh] overflow-y-auto sm:max-w-lg"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader>
           <DialogTitle>My account</DialogTitle>
           <DialogDescription>{me?.email}</DialogDescription>
@@ -118,12 +125,13 @@ function PasswordForm({ me }: { me: UserDto }) {
   );
   return (
     <form noValidate onSubmit={submit} className="grid gap-3">
-      <input type="email" autoComplete="username" value={me.email} readOnly hidden />
+      <HiddenUsername email={me.email} />
       {me.hasPassword && (
         <Field
           id="currentPassword"
           type="password"
           label="Current password"
+          hint="Not needed within 15 minutes of logging in with an email code."
           autoComplete="current-password"
           {...register('currentPassword')}
         />

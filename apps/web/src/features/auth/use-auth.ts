@@ -61,11 +61,9 @@ export const useVerifyCode = () => useSignIn<VerifyCodeInput>('/auth/code/verify
 export const usePasswordLogin = () => useSignIn<PasswordLoginInput>('/auth/login');
 
 export function useOnboard() {
-  const client = useQueryClient();
   return useMutation({
     meta: inline,
     mutationFn: (input: OnboardingInput) => api<WorkspaceDto>('POST', '/auth/onboarding', input),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['workspaces'] }),
   });
 }
 

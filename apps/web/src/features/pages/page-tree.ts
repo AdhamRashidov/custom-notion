@@ -1,8 +1,6 @@
 import type { PageDto } from '@nova/shared';
 
 export const pageTitle = (page: Pick<PageDto, 'title'>) => page.title || 'New page';
-export const pageHref = (page: Pick<PageDto, 'id' | 'workspaceId'>) =>
-  `/w/${page.workspaceId}/p/${page.id}`;
 
 export function childrenOf(pages: PageDto[], parentId: string | null): PageDto[] {
   return pages.filter((p) => p.parentId === parentId);
@@ -18,4 +16,12 @@ export function ancestorsOf(pages: PageDto[], page: PageDto): PageDto[] {
     current = current.parentId ? byId.get(current.parentId) : undefined;
   }
   return path;
+}
+
+/** Sahifa `rootId` ning o'zimi yoki uning ichidami (faol daraxtda ham, trash'da ham). */
+export function isWithin(pages: PageDto[], page: PageDto, rootId: string): boolean {
+  return (
+    page.trashedRootId === rootId ||
+    [page, ...ancestorsOf(pages, page)].some((p) => p.id === rootId)
+  );
 }

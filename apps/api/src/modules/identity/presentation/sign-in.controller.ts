@@ -6,6 +6,7 @@ import {
   Get,
   HttpCode,
   Inject,
+  Ip,
   Logger,
   Post,
   Req,
@@ -23,14 +24,19 @@ import {
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { env } from '../../../config/env.js';
-import { NotFoundError } from '../../../shared/domain/domain-error.js';
+import { describeError } from '../../../shared/database-error.js';
 import { Public } from '../../../shared/presentation/auth.decorators.js';
 import { ZodPipe } from '../../../shared/presentation/zod.pipe.js';
 import { SignInService } from '../application/sign-in.service.js';
-import { GoogleOAuth } from '../domain/ports.js';
-import { COOKIE_OPTIONS, writeSession } from './session-cookie.js';
+import {
+  clearFlow,
+  openFlow,
+  readFlow,
+  takeOAuth,
+  writeOAuth,
+  writeSession,
+} from './auth-cookies.js';
 
-const OAUTH_COOKIE = 'nova_oauth';
 const oauthRequestSchema = z.object({
   state: z.string(),
   nonce: z.string(),
@@ -47,27 +53,34 @@ const UserAgent = createParamDecorator(
 export class SignInController {
   private readonly logger = new Logger(SignInController.name);
 
-  constructor(
-    @Inject(SignInService) private readonly signIn: SignInService,
-    @Inject(GoogleOAuth) private readonly google: GoogleOAuth,
-  ) {}
+  constructor(@Inject(SignInService) private readonly signIn: SignInService) {}
 
   @Get('providers')
   providers(): AuthProvidersDto {
-    return { google: this.google.enabled };
+    return this.signIn.providers();
   }
 
   @Post('start')
   @HttpCode(200)
-  start(@Body(new ZodPipe(emailSchema)) { email }: EmailInput) {
-    return this.signIn.start(email);
+  start(
+    @Body(new ZodPipe(emailSchema)) { email }: EmailInput,
+    @Ip() ip: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.signIn.start({ email, ip, flow: openFlow(req, res) });
   }
 
   /** Qayta yuborish va "Forgot password" uchun. */
   @Post('code')
   @HttpCode(200)
-  sendCode(@Body(new ZodPipe(emailSchema)) { email }: EmailInput) {
-    return this.signIn.sendCode(email);
+  sendCode(
+    @Body(new ZodPipe(emailSchema)) { email }: EmailInput,
+    @Ip() ip: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.signIn.sendCode({ email, ip, flow: openFlow(req, res) });
   }
 
   @Post('code/verify')
@@ -75,44 +88,54 @@ export class SignInController {
   async verifyCode(
     @Body(new ZodPipe(verifyCodeSchema)) input: VerifyCodeInput,
     @UserAgent() userAgent: string | null,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return writeSession(res, await this.signIn.withCode(input, userAgent));
+    const user = writeSession(res, await this.signIn.withCode(input, readFlow(req), userAgent));
+    clearFlow(res);
+    return user;
   }
 
   @Post('login')
   @HttpCode(200)
   async login(
     @Body(new ZodPipe(passwordLoginSchema)) input: PasswordLoginInput,
+    @Ip() ip: string,
     @UserAgent() userAgent: string | null,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return writeSession(res, await this.signIn.withPassword(input, userAgent));
+    return writeSession(res, await this.signIn.withPassword(input, { ip, userAgent }));
   }
 
   @Get('google')
-  async googleStart(@Res() res: Response): Promise<void> {
-    if (!this.google.enabled) throw new NotFoundError('Google sign-in is not available');
-    const { url, request } = await this.google.start();
-    res.cookie(OAUTH_COOKIE, JSON.stringify(request), { ...COOKIE_OPTIONS, maxAge: 600_000 });
-    res.redirect(url);
+  googleStart(@Res() res: Response): Promise<void> {
+    return this.redirectOrFail(res, async () => {
+      const { url, request } = await this.signIn.startGoogle();
+      writeOAuth(res, request);
+      return url;
+    });
   }
 
-  /** Brauzer to'g'ridan-to'g'ri shu yerga keladi, shuning uchun xatoda ham sahifaga qaytariladi. */
   @Get('google/callback')
-  async googleCallback(
+  googleCallback(
     @Req() req: Request,
     @UserAgent() userAgent: string | null,
     @Res() res: Response,
   ): Promise<void> {
-    res.clearCookie(OAUTH_COOKIE, COOKIE_OPTIONS);
-    try {
-      const request = oauthRequestSchema.parse(JSON.parse(String(req.cookies[OAUTH_COOKIE])));
+    return this.redirectOrFail(res, async () => {
+      const request = oauthRequestSchema.parse(takeOAuth(req, res));
       const query = new URL(req.originalUrl, env.WEB_URL).search;
       writeSession(res, await this.signIn.withGoogle(query, request, userAgent));
-      res.redirect(new URL('/', env.WEB_URL).href);
+      return new URL('/', env.WEB_URL).href;
+    });
+  }
+
+  /** Google marshrutlarini brauzerning o'zi ochadi, shuning uchun xatoda ham JSON emas, sahifa ko'rinadi. */
+  private async redirectOrFail(res: Response, target: () => Promise<string>): Promise<void> {
+    try {
+      res.redirect(await target());
     } catch (error) {
-      this.logger.warn(`Google orqali kirish bajarilmadi: ${String(error)}`);
+      this.logger.warn(`Google orqali kirish bajarilmadi: ${describeError(error)}`);
       res.redirect(new URL('/login?error=google', env.WEB_URL).href);
     }
   }

@@ -13,6 +13,7 @@ import {
   SessionRepository,
   UserRepository,
 } from './domain/ports.js';
+import { ExpiredRowsCleaner } from './infrastructure/expired-rows.cleaner.js';
 import { DrizzleAuthCodeRepository } from './infrastructure/drizzle-auth-code.repository.js';
 import { DrizzleRateLimiter } from './infrastructure/drizzle-rate-limiter.js';
 import { DrizzleSessionRepository } from './infrastructure/drizzle-session.repository.js';
@@ -31,6 +32,7 @@ import { SignInController } from './presentation/sign-in.controller.js';
     SignInService,
     AccountService,
     SessionService,
+    ExpiredRowsCleaner,
     { provide: UserRepository, useClass: DrizzleUserRepository },
     { provide: SessionRepository, useClass: DrizzleSessionRepository },
     { provide: AuthCodeRepository, useClass: DrizzleAuthCodeRepository },

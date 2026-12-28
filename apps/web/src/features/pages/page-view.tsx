@@ -4,22 +4,43 @@ import type { PageDto } from '@nova/shared';
 import { SmilePlus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { ErrorState } from '@/components/error-state';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { OpenSidebarButton } from '@/features/sidebar/sidebar-toggle';
+import { APP_NAME } from '@/lib/config';
+import { pageHref } from '@/lib/routes';
 import { IconPicker } from './icon-picker';
 import { PageIcon } from './page-icon';
 import { PageTitle } from './page-title';
 import { PageTopbar } from './page-topbar';
-import { childrenOf, pageHref, pageTitle } from './page-tree';
-import { useDeletePage, usePage, useRestorePage, useUpdatePage } from './use-pages';
+import { childrenOf, pageTitle } from './page-tree';
+import { TrashBanner } from './trash-banner';
+import { usePage, useUpdatePage } from './use-pages';
 
 export function PageView({ workspaceId, pageId }: { workspaceId: string; pageId: string }) {
+  const router = useRouter();
   const { page, pages, error, refetch } = usePage(workspaceId, pageId);
-  if (error) return <ErrorState message={error.message} onRetry={refetch} />;
-  if (!page) return <PageSkeleton />;
+  // Havolada boshqa workspace ko'rsatilgan: sahifa o'z manzilida ochiladi
+  const correctHref = page && page.workspaceId !== workspaceId ? pageHref(page) : null;
+
+  useEffect(() => {
+    if (correctHref) router.replace(correctHref);
+  }, [correctHref, router]);
+
+  if (!page && error)
+    return (
+      <>
+        <title>{APP_NAME}</title>
+        <OpenSidebarButton className="m-2" />
+        <ErrorState error={error} onRetry={refetch} />
+      </>
+    );
+  if (!page || correctHref) return <PageSkeleton />;
   return (
     <>
+      <title>{[page.icon, pageTitle(page)].filter(Boolean).join(' ')}</title>
       <PageTopbar page={page} pages={pages} />
       {page.trashedAt && <TrashBanner page={page} />}
       <div className="flex-1 overflow-y-auto">
@@ -52,10 +73,14 @@ export function PageView({ workspaceId, pageId }: { workspaceId: string; pageId:
 }
 
 function PageHeader({ page }: { page: PageDto }) {
-  const { save } = useUpdatePage(page);
+  const { edit, save } = useUpdatePage(page);
+  const changeIcon = (icon: string | null) => {
+    edit({ icon });
+    save();
+  };
   return (
     <header className="group">
-      <IconPicker hasIcon={page.icon !== null} onChange={(icon) => save({ icon })}>
+      <IconPicker hasIcon={page.icon !== null} onChange={changeIcon}>
         {page.icon ? (
           <button
             aria-label="Change icon"
@@ -66,7 +91,7 @@ function PageHeader({ page }: { page: PageDto }) {
         ) : (
           <Button
             variant="ghost"
-            className="text-muted-foreground -ml-2 text-sm opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100"
+            className="text-muted-foreground -ml-2 text-sm opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
           >
             <SmilePlus /> Add icon
           </Button>
@@ -74,34 +99,6 @@ function PageHeader({ page }: { page: PageDto }) {
       </IconPicker>
       <PageTitle page={page} />
     </header>
-  );
-}
-
-function TrashBanner({ page }: { page: PageDto }) {
-  const router = useRouter();
-  const restore = useRestorePage();
-  const remove = useDeletePage();
-  return (
-    <div
-      role="status"
-      className="bg-destructive flex flex-wrap items-center justify-center gap-3 px-4 py-2 text-sm text-white"
-    >
-      This page is in Trash.
-      <button
-        className="rounded-md border border-white/60 px-2 py-0.5"
-        onClick={() => restore.mutate(page)}
-      >
-        Restore page
-      </button>
-      <button
-        className="rounded-md border border-white/60 px-2 py-0.5"
-        onClick={() =>
-          remove.mutate(page, { onSuccess: () => router.push(`/w/${page.workspaceId}`) })
-        }
-      >
-        Delete permanently
-      </button>
-    </div>
   );
 }
 

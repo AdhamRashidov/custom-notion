@@ -11,8 +11,9 @@ export function useWorkspaces() {
 export function useCreateWorkspace() {
   const client = useQueryClient();
   return useMutation({
+    meta: { inlineError: true },
     mutationFn: (input: WorkspaceInput) => api<WorkspaceDto>('POST', '/workspaces', input),
     onSuccess: (created) =>
-      client.setQueryData<WorkspaceDto[]>(KEY, (list = []) => [...list, created]),
+      client.setQueryData<WorkspaceDto[]>(KEY, (list) => list && [...list, created]),
   });
 }

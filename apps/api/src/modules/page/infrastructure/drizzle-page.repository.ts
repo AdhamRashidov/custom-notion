@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, sql } from 'drizzle-orm';
+import type { UpdatePageInput } from '@nova/shared';
+import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { Database } from '../../../shared/infrastructure/database/database.js';
 import {
   pageFavorites,
@@ -85,12 +87,26 @@ export class DrizzlePageRepository extends PageRepository {
     await this.db.client.insert(pages).values(page.snapshot);
   }
 
-  async save(page: Page): Promise<void> {
-    const { title, icon, parentId, position, updatedAt } = page.snapshot;
-    await this.db.client
+  async edit(id: string, { title, icon }: UpdatePageInput): Promise<Page | null> {
+    const [row] = await this.db.client
       .update(pages)
-      .set({ title, icon, parentId, position, updatedAt })
-      .where(eq(pages.id, page.snapshot.id));
+      .set({ title, icon, updatedAt: new Date() })
+      .where(and(eq(pages.id, id), isNull(pages.trashedAt)))
+      .returning();
+    return row ? Page.restoreFrom(row) : null;
+  }
+
+  async place(id: string, parentId: string | null, position: string): Promise<void> {
+    await this.db.client.update(pages).set({ parentId, position }).where(eq(pages.id, id));
+  }
+
+  async renumber(siblings: Sibling[]): Promise<void> {
+    const ids = sql.param(siblings.map((s) => s.id));
+    const positions = sql.param(siblings.map((s) => s.position));
+    await this.db.client.execute(sql`
+      update pages set position = fresh.position
+      from unnest(${ids}::uuid[], ${positions}::text[]) as fresh(id, position)
+      where pages.id = fresh.id`);
   }
 
   /** Ilgari alohida o'chirilgan bolalar o'z trash ildizini saqlab qoladi. */
@@ -110,6 +126,17 @@ export class DrizzlePageRepository extends PageRepository {
       .update(pages)
       .set({ trashedAt: null, trashedRootId: null })
       .where(eq(pages.trashedRootId, rootId));
+  }
+
+  async separatelyTrashedUnder(rootId: string): Promise<string[]> {
+    const parent = alias(pages, 'parent');
+    const rows = await this.db.client
+      .select({ id: pages.id })
+      .from(pages)
+      .innerJoin(parent, eq(parent.id, pages.parentId))
+      .where(and(eq(parent.trashedRootId, rootId), ne(pages.trashedRootId, rootId)))
+      .orderBy(asc(pages.position), asc(pages.id));
+    return rows.map((row) => row.id);
   }
 
   async remove(id: string): Promise<void> {

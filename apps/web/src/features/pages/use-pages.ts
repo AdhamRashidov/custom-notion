@@ -1,33 +1,49 @@
 import type { CreatePageInput, PageDto, UpdatePageInput } from '@nova/shared';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useParams, useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import { toast } from 'sonner';
 import { api } from '@/lib/api-client';
+import { pageHref, workspaceHref } from '@/lib/routes';
+import { editDraft, settleDraft, useDrafts, withDraft } from './page-drafts';
+import { isWithin } from './page-tree';
 
 const listKey = (workspaceId: string) => ['pages', workspaceId];
 const trashKey = (workspaceId: string) => ['trash', workspaceId];
 const pageKey = (id: string) => ['page', id];
 
+const patchPage = (id: string, changes: UpdatePageInput) =>
+  api<PageDto>('PATCH', `/pages/${id}`, changes);
+
 /** Workspace'dagi barcha faol sahifalar; daraxt, breadcrumb va qidiruv shu ro'yxatdan quriladi. */
 export function usePages(workspaceId: string) {
+  const drafts = useDrafts();
   return useQuery({
     queryKey: listKey(workspaceId),
     queryFn: () => api<PageDto[]>('GET', `/workspaces/${workspaceId}/pages`),
+    select: (pages) => pages.map((p) => withDraft(p, drafts)),
   });
 }
 
 /** Faol sahifa ro'yxatdan olinadi; topilmasa (masalan trash'da) alohida so'raladi. */
 export function usePage(workspaceId: string, id: string) {
+  const drafts = useDrafts();
   const list = usePages(workspaceId);
   const active = list.data?.find((p) => p.id === id);
   const single = useQuery({
     queryKey: pageKey(id),
     queryFn: () => api<PageDto>('GET', `/pages/${id}`),
-    enabled: list.isSuccess && !active,
+    select: (page) => withDraft(page, drafts),
+    enabled: !list.isPending && !active,
   });
   return {
     page: active ?? single.data,
     pages: list.data ?? [],
-    error: list.error ?? (active ? null : single.error),
-    refetch: () => void (list.error ? list.refetch() : single.refetch()),
+    error: single.error ?? list.error,
+    refetch: () => {
+      void list.refetch();
+      void single.refetch();
+    },
   };
 }
 
@@ -40,38 +56,83 @@ export function useTrash(workspaceId: string, enabled: boolean) {
   });
 }
 
-function patchCached(client: QueryClient, page: PageDto, changes: Partial<PageDto>) {
-  client.setQueryData<PageDto[]>(listKey(page.workspaceId), (list) =>
-    list?.map((p) => (p.id === page.id ? { ...p, ...changes } : p)),
-  );
+/** Yo'ldagi so'rovlar bekor qilinadi, aks holda ularning eski javobi o'zgarishni bosib ketadi. */
+async function patchCached(client: QueryClient, page: PageDto, changes: Partial<PageDto>) {
+  const patch = (p: PageDto) => (p.id === page.id ? { ...p, ...changes } : p);
+  await Promise.all([
+    client.cancelQueries({ queryKey: listKey(page.workspaceId) }),
+    client.cancelQueries({ queryKey: pageKey(page.id) }),
+  ]);
+  client.setQueryData<PageDto[]>(listKey(page.workspaceId), (list) => list?.map(patch));
+  client.setQueryData<PageDto>(pageKey(page.id), (cached) => cached && patch(cached));
 }
 
+const refreshPage = (client: QueryClient, page: PageDto) =>
+  Promise.all([
+    client.invalidateQueries({ queryKey: listKey(page.workspaceId) }),
+    client.invalidateQueries({ queryKey: pageKey(page.id) }),
+  ]);
+
+/** Sahifa yaratadi va uni ochadi. */
 export function useCreatePage(workspaceId: string) {
   const client = useQueryClient();
+  const router = useRouter();
+  const queryKey = listKey(workspaceId);
   return useMutation({
     mutationFn: (input: CreatePageInput) =>
       api<PageDto>('POST', `/workspaces/${workspaceId}/pages`, input),
-    onSuccess: (page) =>
-      client.setQueryData<PageDto[]>(listKey(workspaceId), (list = []) => [...list, page]),
+    onSuccess: async (page) => {
+      await client.cancelQueries({ queryKey });
+      client.setQueryData<PageDto[]>(queryKey, (list) => list && [...list, page]);
+      void client.invalidateQueries({ queryKey });
+      router.push(pageHref(page));
+    },
   });
 }
 
-/** Keshni darhol yangilaydi. Bir sahifaning saqlashlari navbat bilan ketadi (scope). */
+/**
+ * `edit` faqat ekranda ko'rsatadi, `save` saqlanmagan hamma narsani yuboradi. Saqlanmasa matn
+ * yo'qolmaydi. Bir sahifaning saqlashlari navbat bilan ketadi (scope).
+ */
 export function useUpdatePage(page: PageDto) {
   const client = useQueryClient();
-  const mutation = useMutation({
-    scope: { id: `page-${page.id}` },
-    mutationFn: (changes: UpdatePageInput) => api<PageDto>('PATCH', `/pages/${page.id}`, changes),
-    onSuccess: ({ updatedAt }) => patchCached(client, page, { updatedAt }),
-    onError: () => client.invalidateQueries({ queryKey: listKey(page.workspaceId) }),
-  });
-  return {
-    preview: (changes: UpdatePageInput) => patchCached(client, page, changes),
-    save: (changes: UpdatePageInput) => {
-      patchCached(client, page, changes);
-      mutation.mutate(changes);
-    },
+  const toastId = `save-${page.id}`;
+  const edit = (changes: UpdatePageInput) => editDraft(page.id, changes);
+  const save = () => {
+    const draft = useDrafts.getState()[page.id];
+    if (draft) mutate(draft);
   };
+  const { mutate } = useMutation({
+    meta: { inlineError: true },
+    scope: { id: `page-${page.id}` },
+    mutationFn: (draft: UpdatePageInput) => patchPage(page.id, draft),
+    onSuccess: async ({ title, icon, updatedAt }, draft) => {
+      await patchCached(client, page, { title, icon, updatedAt });
+      settleDraft(page.id, draft);
+      toast.dismiss(toastId);
+    },
+    onError: (error) =>
+      toast.error(error.message, {
+        id: toastId,
+        duration: Infinity,
+        action: { label: 'Retry', onClick: save },
+      }),
+    onSettled: () => void refreshPage(client, page),
+  });
+  return { edit, save };
+}
+
+/** Sahifa yopilayotganda navbat kutilmaydi: saqlanmagan tahrirlar to'g'ridan-to'g'ri yuboriladi. */
+export function useSaveOnExit() {
+  useEffect(() => {
+    const saveAll = () => {
+      for (const [id, draft] of Object.entries(useDrafts.getState())) {
+        patchPage(id, draft).catch(() => {}); // natijani ko'rsatadigan sahifa endi yo'q
+      }
+    };
+    window.addEventListener('pagehide', saveAll);
+    return () => window.removeEventListener('pagehide', saveAll);
+  }, []);
 }
 
 export function useToggleFavorite() {
@@ -81,23 +142,65 @@ export function useToggleFavorite() {
       api<PageDto>(page.isFavorite ? 'DELETE' : 'PUT', `/pages/${page.id}/favorite`),
     onMutate: (page) => patchCached(client, page, { isFavorite: !page.isFavorite }),
     onError: (_error, page) => patchCached(client, page, { isFavorite: page.isFavorite }),
+    onSettled: (_data, _error, page) => void refreshPage(client, page),
   });
 }
 
-/** Butun daraxtga ta'sir qiladigan amallar: ro'yxatlar serverdan qayta olinadi. */
-function useTreeMutation(run: (page: PageDto) => Promise<unknown>) {
+/**
+ * Butun daraxtga ta'sir qiladigan amallar: ro'yxatlar serverdan qayta olinadi. `onDone` hook
+ * darajasida, chunki amalni boshlagan komponent javob kelguncha yo'qolishi mumkin.
+ */
+function useTreeMutation(
+  run: (page: PageDto) => Promise<unknown>,
+  onDone?: (page: PageDto) => void,
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: run,
-    onSuccess: (_result, page) =>
-      Promise.all([
+    onSuccess: (_result, page) => {
+      onDone?.(page);
+      return Promise.all([
         client.invalidateQueries({ queryKey: listKey(page.workspaceId) }),
         client.invalidateQueries({ queryKey: trashKey(page.workspaceId) }),
         client.invalidateQueries({ queryKey: ['page'] }),
-      ]),
+      ]);
+    },
   });
 }
 
-export const useTrashPage = () => useTreeMutation((p) => api('POST', `/pages/${p.id}/trash`));
+/** Ochiq sahifa olib tashlangan daraxt ichida bo'lsa, workspace boshiga o'tadi. */
+function useLeaveRemoved() {
+  const client = useQueryClient();
+  const router = useRouter();
+  const { pageId } = useParams<{ pageId?: string }>();
+  return ({ id, workspaceId }: PageDto) => {
+    const pages = client.getQueryData<PageDto[]>(listKey(workspaceId)) ?? [];
+    const open =
+      pages.find((p) => p.id === pageId) ?? client.getQueryData<PageDto>(pageKey(pageId ?? ''));
+    if (open && isWithin(pages, open, id)) router.push(workspaceHref(workspaceId));
+  };
+}
+
 export const useRestorePage = () => useTreeMutation((p) => api('POST', `/pages/${p.id}/restore`));
-export const useDeletePage = () => useTreeMutation((p) => api('DELETE', `/pages/${p.id}`));
+
+export function useDeletePage() {
+  const leaveRemoved = useLeaveRemoved();
+  return useTreeMutation((p) => api('DELETE', `/pages/${p.id}`), leaveRemoved);
+}
+
+export function useTrashPage() {
+  const client = useQueryClient();
+  const leaveRemoved = useLeaveRemoved();
+  const restore = useRestorePage();
+  return useTreeMutation(
+    (p) => api('POST', `/pages/${p.id}/trash`),
+    (page) => {
+      leaveRemoved(page);
+      // Workspace boshi hozirgina o'chirilgan sahifani qayta ochib yubormasin
+      client.setQueryData<PageDto[]>(listKey(page.workspaceId), (list) =>
+        list?.filter((p) => p.id !== page.id),
+      );
+      toast('Moved to Trash', { action: { label: 'Undo', onClick: () => restore.mutate(page) } });
+    },
+  );
+}

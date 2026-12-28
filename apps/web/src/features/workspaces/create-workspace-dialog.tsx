@@ -3,7 +3,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { type WorkspaceInput, workspaceInputSchema } from '@nova/shared';
 import { useRouter } from 'next/navigation';
+import type { ComponentProps } from 'react';
 import { useForm } from 'react-hook-form';
+import { Field, FormError } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -12,15 +14,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { workspaceHref } from '@/lib/routes';
 import { useCreateWorkspace } from './use-workspaces';
 
-type Props = { open: boolean; onOpenChange: (open: boolean) => void };
+type Props = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+} & Pick<ComponentProps<typeof DialogContent>, 'onCloseAutoFocus'>;
 
-export function CreateWorkspaceDialog({ open, onOpenChange }: Props) {
+export function CreateWorkspaceDialog({ open, onOpenChange, onCloseAutoFocus }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>Create a workspace</DialogTitle>
           <DialogDescription>
@@ -39,24 +44,23 @@ function WorkspaceForm({ onDone }: { onDone: () => void }) {
   const { register, handleSubmit, formState } = useForm<WorkspaceInput>({
     resolver: zodResolver(workspaceInputSchema),
   });
-  const error = formState.errors.name?.message;
   const submit = handleSubmit((values) =>
     create.mutate(values, {
       onSuccess: (workspace) => {
         onDone();
-        router.push(`/w/${workspace.id}`);
+        router.push(workspaceHref(workspace.id));
       },
     }),
   );
   return (
     <form noValidate onSubmit={submit} className="grid gap-3">
-      <Input
-        aria-label="Workspace name"
-        placeholder="Workspace name"
-        aria-invalid={Boolean(error)}
+      <Field
+        id="workspaceName"
+        label="Workspace name"
+        error={formState.errors.name?.message}
         {...register('name')}
       />
-      {error && <p className="text-destructive text-xs">{error}</p>}
+      <FormError message={create.error?.message} />
       <Button type="submit" disabled={create.isPending} className="justify-self-end">
         Create workspace
       </Button>

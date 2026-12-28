@@ -1,12 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  type AuthProvidersDto,
   type AuthStartDto,
-  CODE_RESEND_SECONDS,
   type PasswordLoginInput,
   type VerifyCodeInput,
 } from '@nova/shared';
 import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
-import { RateLimitedError, RuleViolationError } from '../../../shared/domain/domain-error.js';
+import { RuleViolationError } from '../../../shared/domain/domain-error.js';
 import { hashCode, issueCode } from '../domain/auth-code.js';
 import {
   AuthCodeRepository,
@@ -17,13 +17,14 @@ import {
   RateLimiter,
   UserRepository,
 } from '../domain/ports.js';
+import { codeLimit, passwordLimit } from '../domain/rate-limit.js';
+import { hashSecret } from '../domain/secret.js';
 import { createUser } from '../domain/user.js';
 import { SessionService, type SignedIn } from './session.service.js';
 
-const HOUR = 3_600_000;
-const CODES_PER_HOUR = 6;
-const PASSWORD_ATTEMPTS = { limit: 10, windowMs: HOUR / 4 };
-const cooldownKey = (email: string) => `code-cooldown:${email}`;
+/** `flow` kodni so'ragan brauzerning tasodifiy belgisi. */
+type CodeRequest = { email: string; flow: string; ip: string };
+type Client = { ip: string; userAgent: string | null };
 
 @Injectable()
 export class SignInService {
@@ -39,56 +40,67 @@ export class SignInService {
   ) {}
 
   /** Notion kabi: paroli bor hisobdan parol so'raladi, qolganlarga (yangilarga ham) kod ketadi. */
-  async start(email: string): Promise<AuthStartDto> {
-    const user = await this.users.findByEmail(email);
+  async start(request: CodeRequest): Promise<AuthStartDto> {
+    const user = await this.users.findByEmail(request.email);
     if (user?.passwordHash) return { next: 'password' };
-    await this.sendCode(email);
+    await this.sendCode(request);
     return { next: 'code' };
   }
 
-  async sendCode(email: string): Promise<void> {
+  async sendCode({ email, flow, ip }: CodeRequest): Promise<void> {
+    const limit = codeLimit(email, ip);
+    await this.limiter.consume(limit);
+    const { code, record } = issueCode(hashSecret(flow), email);
     // Hozirgina yuborilgan kod hali amal qiladi, ikkinchi xat shart emas
-    if (!(await this.limiter.consume(cooldownKey(email), 1, CODE_RESEND_SECONDS * 1000))) return;
-    if (!(await this.limiter.consume(`code:${email}`, CODES_PER_HOUR, HOUR))) {
-      await this.limiter.reset(cooldownKey(email));
-      throw new RateLimitedError('Too many codes requested. Try again in an hour');
-    }
-    const { code, record } = issueCode(email);
-    await this.codes.replace(record);
+    if (!(await this.codes.replace(record))) return this.limiter.refund(limit);
     try {
       await this.mailer.sendCode(email, code);
     } catch (cause) {
-      await this.limiter.reset(cooldownKey(email));
+      await this.codes.consume(record.flowHash, record.codeHash);
+      await this.limiter.refund(limit);
       throw cause;
     }
   }
 
-  async withCode({ email, code }: VerifyCodeInput, userAgent: string | null): Promise<SignedIn> {
-    const expected = await this.codes.attempt(email);
+  async withCode(
+    { email, code }: VerifyCodeInput,
+    flow: string,
+    userAgent: string | null,
+  ): Promise<SignedIn> {
+    const flowHash = hashSecret(flow);
+    const expected = await this.codes.attempt(flowHash, email);
     const matches = expected !== null && expected === hashCode(email, code);
-    if (!matches || !(await this.codes.consume(email, expected))) {
+    if (!matches || !(await this.codes.consume(flowHash, expected))) {
       throw new RuleViolationError('That code is incorrect or expired');
     }
-    await this.limiter.reset(cooldownKey(email));
     const user = await this.users.findOrAdd(createUser(email));
     return this.sessions.open(user, 'code', userAgent);
   }
 
-  async withPassword(
-    { email, password }: PasswordLoginInput,
-    userAgent: string | null,
-  ): Promise<SignedIn> {
-    const key = `password:${email}`;
-    if (!(await this.limiter.consume(key, PASSWORD_ATTEMPTS.limit, PASSWORD_ATTEMPTS.windowMs))) {
-      throw new RateLimitedError(
-        'Too many attempts. Try again in 15 minutes or reset your password',
-      );
-    }
+  async withPassword({ email, password }: PasswordLoginInput, client: Client): Promise<SignedIn> {
+    const limit = passwordLimit(email, client.ip);
+    await this.limiter.consume(limit);
     const user = await this.users.findByEmail(email);
     const valid = await this.hasher.verify(password, user?.passwordHash ?? null);
     if (!user || !valid) throw new RuleViolationError('Incorrect password');
-    await this.limiter.reset(key);
-    return this.sessions.open(user, 'password', userAgent);
+    const signedIn = await this.uow.run(async () => {
+      // Tekshiruv sekin: shu orada parol almashgan bo'lsa eskisi bilan sessiya ochilmaydi
+      const latest = await this.users.lockById(user.id);
+      if (latest?.passwordHash !== user.passwordHash) {
+        throw new RuleViolationError('Incorrect password');
+      }
+      return this.sessions.open(latest, 'password', client.userAgent);
+    });
+    await this.limiter.refund(limit);
+    return signedIn;
+  }
+
+  providers(): AuthProvidersDto {
+    return { google: this.google.enabled };
+  }
+
+  startGoogle(): Promise<{ url: string; request: OAuthRequest }> {
+    return this.google.start();
   }
 
   /** Google tasdiqlagan email mavjud hisobga ulanadi: bizda ham har bir email kod bilan tasdiqlangan. */

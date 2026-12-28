@@ -1,4 +1,5 @@
-import { sql } from 'drizzle-orm';
+import { USE_CASES, WORKSPACE_ROLES } from '@nova/shared';
+import { isNotNull, sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
   customType,
@@ -23,7 +24,7 @@ export const users = pgTable(
     email: text().notNull(),
     /** null = parol o'rnatilmagan: faqat email kodi yoki Google orqali kiradi. */
     passwordHash: text('password_hash'),
-    useCase: text('use_case', { enum: ['work', 'personal', 'school'] }),
+    useCase: text('use_case', { enum: USE_CASES }),
     onboardedAt: timestamp('onboarded_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -46,16 +47,24 @@ export const sessions = pgTable(
     lastActiveAt: timestamp('last_active_at', { withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   },
-  (t) => [index('sessions_user_idx').on(t.userId)],
+  (t) => [index('sessions_user_idx').on(t.userId), index('sessions_expires_idx').on(t.expiresAt)],
 );
 
-/** Har bir email uchun bitta faol kod. */
-export const authCodes = pgTable('auth_codes', {
-  email: text().primaryKey(),
-  codeHash: text('code_hash').notNull(),
-  attempts: integer().notNull().default(0),
-  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-});
+/**
+ * Kod uni so'ragan brauzerga bog'langan (`flow` cookie'sining xeshi): begona odam emailni bilgani bilan
+ * egasining kodini almashtira yoki urinishlarini tugata olmaydi.
+ */
+export const authCodes = pgTable(
+  'auth_codes',
+  {
+    flowHash: text('flow_hash').primaryKey(),
+    email: text().notNull(),
+    codeHash: text('code_hash').notNull(),
+    attempts: integer().notNull().default(0),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('auth_codes_expires_idx').on(t.expiresAt)],
+);
 
 export const oauthAccounts = pgTable(
   'oauth_accounts',
@@ -72,11 +81,15 @@ export const oauthAccounts = pgTable(
   ],
 );
 
-export const rateLimits = pgTable('rate_limits', {
-  key: text().primaryKey(),
-  count: integer().notNull(),
-  resetsAt: timestamp('resets_at', { withTimezone: true }).notNull(),
-});
+export const rateLimits = pgTable(
+  'rate_limits',
+  {
+    key: text().primaryKey(),
+    count: integer().notNull(),
+    resetsAt: timestamp('resets_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('rate_limits_resets_idx').on(t.resetsAt)],
+);
 
 export const workspaces = pgTable('workspaces', {
   id: uuid().primaryKey(),
@@ -93,7 +106,7 @@ export const workspaceMembers = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    role: text({ enum: ['owner', 'member'] }).notNull(),
+    role: text({ enum: WORKSPACE_ROLES }).notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.workspaceId, t.userId] }),
@@ -122,6 +135,7 @@ export const pages = pgTable(
   (t) => [
     index('pages_siblings_idx').on(t.workspaceId, t.parentId, t.position),
     index('pages_parent_idx').on(t.parentId),
+    index('pages_trashed_root_idx').on(t.trashedRootId).where(isNotNull(t.trashedRootId)),
   ],
 );
 

@@ -11,6 +11,7 @@ import {
   Put,
 } from '@nestjs/common';
 import {
+  type CreatePageCommand,
   createPageSchema,
   type MovePageInput,
   movePageSchema,
@@ -18,7 +19,6 @@ import {
   updatePageSchema,
   type UserDto,
 } from '@nova/shared';
-import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/presentation/auth.decorators.js';
 import { IdPipe, ZodPipe } from '../../../shared/presentation/zod.pipe.js';
 import { PageService } from '../application/page.service.js';
@@ -40,7 +40,7 @@ export class PageController {
   @Post('workspaces/:workspaceId/pages')
   create(
     @Param('workspaceId', IdPipe) workspaceId: string,
-    @Body(new ZodPipe(createPageSchema)) input: z.output<typeof createPageSchema>,
+    @Body(new ZodPipe(createPageSchema)) input: CreatePageCommand,
     @CurrentUser() user: UserDto,
   ) {
     return this.pages.create(workspaceId, input, user.id);

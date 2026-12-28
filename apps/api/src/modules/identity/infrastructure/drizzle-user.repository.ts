@@ -26,6 +26,11 @@ export class DrizzleUserRepository extends UserRepository {
     return this.findWhere(eq(users.id, id));
   }
 
+  async lockById(id: string): Promise<User | null> {
+    const [row] = await this.db.client.select().from(users).where(eq(users.id, id)).for('update');
+    return row ?? null;
+  }
+
   findByEmail(email: string): Promise<User | null> {
     return this.findWhere(eq(sql`lower(${users.email})`, email.toLowerCase()));
   }

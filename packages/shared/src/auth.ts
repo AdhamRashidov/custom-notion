@@ -1,8 +1,12 @@
 import { z } from 'zod';
+import { nameSchema } from './primitives.js';
+import { workspaceNameSchema } from './workspace.js';
 
 const email = z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address').max(254));
-const newPassword = z.string().min(8, 'Use at least 8 characters').max(128);
-const name = z.string().trim().min(1, 'Enter your name').max(80);
+const PASSWORD_MAX = 128;
+const tooLong = `Use at most ${PASSWORD_MAX} characters`;
+const newPassword = z.string().min(8, 'Use at least 8 characters').max(PASSWORD_MAX, tooLong);
+const name = nameSchema('Enter your name');
 
 export const CODE_LENGTH = 6;
 export const CODE_RESEND_SECONDS = 30;
@@ -21,7 +25,7 @@ export type VerifyCodeInput = z.infer<typeof verifyCodeSchema>;
 
 export const passwordLoginSchema = z.object({
   email,
-  password: z.string().min(1, 'Enter your password').max(128),
+  password: z.string().min(1, 'Enter your password').max(PASSWORD_MAX, tooLong),
 });
 export type PasswordLoginInput = z.infer<typeof passwordLoginSchema>;
 
@@ -33,7 +37,7 @@ export const onboardingSchema = z.object({
   /** Ixtiyoriy: parolsiz foydalanuvchi keyin ham email kodi bilan kiradi */
   password: newPassword.optional(),
   useCase: z.enum(USE_CASES),
-  workspaceName: z.string().trim().min(1, 'Enter a workspace name').max(80),
+  workspaceName: workspaceNameSchema,
 });
 export type OnboardingInput = z.infer<typeof onboardingSchema>;
 
@@ -41,7 +45,7 @@ export const updateProfileSchema = z.object({ name });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
 export const setPasswordSchema = z.object({
-  currentPassword: z.string().max(128).optional(),
+  currentPassword: z.string().max(PASSWORD_MAX, tooLong).optional(),
   newPassword,
 });
 export type SetPasswordInput = z.infer<typeof setPasswordSchema>;

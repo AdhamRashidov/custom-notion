@@ -10,7 +10,7 @@ Kerak: Node 22.12+ va PostgreSQL 16+.
 npm install
 cp apps/api/.env.example apps/api/.env    # DATABASE_URL ga o'z parolingiz va bazangizni yozing
 createdb -h localhost -U postgres custom_notion
-npm run build -w @nova/shared             # faqat birinchi marta
+npm run build -w @nova/shared             # migratsiya va testlar shunga tayanadi
 npm run db:migrate
 npm run dev                               # web :3000, api :4000
 ```
@@ -32,9 +32,25 @@ Postgres serveri sozlanmagan bo'lsa: `npm run db:start` loyiha ichida alohida se
 
 Email → hisobda parol bo'lsa parol, bo'lmasa emailga 6 xonali kod → yangi foydalanuvchi uchun onboarding.
 
-- `SMTP_URL` bo'sh bo'lsa kod API terminaliga yoziladi. Production'da `SMTP_URL` majburiy.
+- Lokal ishda `SMTP_URL` bo'sh bo'lsa kod API terminaliga yoziladi. `WEB_URL` localhost bo'lmasa `SMTP_URL` majburiy.
 - Google tugmasi `GOOGLE_CLIENT_ID` va `GOOGLE_CLIENT_SECRET` berilganda ko'rinadi.
   Google Console'dagi redirect URI: `{WEB_URL}/api/v1/auth/google/callback`.
+
+## Production
+
+```bash
+export API_URL=http://api:4000            # web uchun build'da ham, ishga tushganda ham kerak
+npm run build
+npm run db:migrate:prod -w @nova/api
+npm run start -w @nova/api
+npm run start -w @nova/web
+```
+
+- API uchun `DATABASE_URL`, `WEB_URL` (https), `SMTP_URL` va `MAIL_FROM` majburiy; ularsiz ishga tushmaydi.
+- API porti internetga ochilmaydi: unga faqat web orqali (`/api/*`) murojaat qilinadi.
+- Web oldida nginx yoki CDN bo'lishi va `X-Forwarded-For` ni mijozning haqiqiy IP'si bilan o'zi yozishi shart.
+  Next.js bu sarlavhani tekshirmay uzatadi, shusiz IP bo'yicha limitlarni aylanib o'tish mumkin.
+  Yana proksi qo'shilsa, `TRUST_PROXY_HOPS` ni oshiring (sukut bo'yicha 1).
 
 ## Tuzilma
 

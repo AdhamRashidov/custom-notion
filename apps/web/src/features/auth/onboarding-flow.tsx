@@ -1,14 +1,22 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { type OnboardingInput, onboardingSchema, type UseCase, type UserDto } from '@nova/shared';
+import {
+  type OnboardingInput,
+  onboardingSchema,
+  type UseCase,
+  type UserDto,
+  workspaceNameSchema,
+} from '@nova/shared';
 import { Briefcase, GraduationCap, House } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { ErrorState } from '@/components/error-state';
-import { AuthShell, Field, FormError, SubmitButton, TextButton } from './auth-shell';
-import { useMe, useOnboard } from './use-auth';
+import { Field, FormError } from '@/components/form';
+import { workspaceHref } from '@/lib/routes';
+import { AuthShell, AuthSkeleton, SubmitButton, TextButton } from './auth-shell';
+import { useLogout, useMe, useOnboard } from './use-auth';
 
 const USE_CASE_OPTIONS = [
   {
@@ -45,13 +53,19 @@ export function OnboardingFlow() {
   useEffect(() => {
     if (me?.onboarded) router.replace('/');
   }, [me?.onboarded, router]);
-  if (error) return <ErrorState message={error.message} onRetry={() => void refetch()} />;
-  return me && !me.onboarded ? <OnboardingForm me={me} /> : null;
+  if (error) return <ErrorState error={error} onRetry={() => void refetch()} />;
+  return me && !me.onboarded ? <OnboardingForm me={me} /> : <AuthSkeleton />;
+}
+
+/** 80 belgilik ism qo'shimcha bilan workspace nomi chegarasidan oshib ketadi. */
+function suggestWorkspaceName(name: string): string {
+  const suggestion = `${name}'s Space`;
+  return workspaceNameSchema.safeParse(suggestion).success ? suggestion : name;
 }
 
 function OnboardingForm({ me }: { me: UserDto }) {
-  const router = useRouter();
   const onboard = useOnboard();
+  const logout = useLogout();
   const [step, setStep] = useState<Step>('profile');
   const { register, handleSubmit, trigger, getValues, setValue, clearErrors, formState } =
     useForm<OnboardingInput>({
@@ -66,13 +80,13 @@ function OnboardingForm({ me }: { me: UserDto }) {
   const chooseUseCase = (value: UseCase) => {
     setValue('useCase', value);
     if (!getValues('workspaceName'))
-      setValue('workspaceName', `${getValues('name').trim()}'s Space`);
+      setValue('workspaceName', suggestWorkspaceName(getValues('name').trim()));
     setStep('workspace');
   };
   const finish = handleSubmit((input) =>
     onboard.mutate(input, {
       // To'liq yuklash: `me` va workspace'lar yangi holatdan boshlanadi
-      onSuccess: (workspace) => window.location.replace(`/w/${workspace.id}`),
+      onSuccess: (workspace) => window.location.replace(workspaceHref(workspace.id)),
     }),
   );
 
@@ -120,7 +134,7 @@ function OnboardingForm({ me }: { me: UserDto }) {
               key={value}
               type="button"
               onClick={() => chooseUseCase(value)}
-              className="hover:bg-accent focus-visible:ring-ring/50 flex items-center gap-3 rounded-lg border p-3 text-left outline-none focus-visible:ring-2"
+              className="hover:bg-accent focus-visible:ring-ring flex items-center gap-3 rounded-lg border p-3 text-left outline-none focus-visible:ring-2"
             >
               <Icon
                 aria-hidden
@@ -156,7 +170,7 @@ function OnboardingForm({ me }: { me: UserDto }) {
       )}
       <p className="text-muted-foreground text-xs">
         Signed in as {me.email}.{' '}
-        <button type="button" className="underline" onClick={() => router.push('/login')}>
+        <button type="button" className="underline" onClick={() => logout.mutate()}>
           Use another account
         </button>
       </p>

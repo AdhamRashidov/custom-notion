@@ -3,7 +3,7 @@
 import { Check, ChevronDown, LogOut, Monitor, Moon, Plus, Settings, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +18,7 @@ import { AccountDialog } from '@/features/auth/account-dialog';
 import { useLogout, useMe } from '@/features/auth/use-auth';
 import { CreateWorkspaceDialog } from '@/features/workspaces/create-workspace-dialog';
 import { useWorkspaces } from '@/features/workspaces/use-workspaces';
+import { workspaceHref } from '@/lib/routes';
 
 const Initial = ({ name }: { name: string }) => (
   <span
@@ -36,11 +37,16 @@ export function WorkspaceMenu({ workspaceId }: { workspaceId: string }) {
   const logout = useLogout();
   const [creating, setCreating] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const focusTrigger = () => trigger.current?.focus();
   const current = workspaces.find((w) => w.id === workspaceId);
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger className="hover:bg-accent text-foreground flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-sm font-semibold">
+        <DropdownMenuTrigger
+          ref={trigger}
+          className="hover:bg-accent text-foreground flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-sm font-semibold"
+        >
           <Initial name={current?.name ?? ' '} />
           <span className="truncate">{current?.name}</span>
           <ChevronDown className="text-muted-foreground size-3.5 shrink-0" />
@@ -48,7 +54,7 @@ export function WorkspaceMenu({ workspaceId }: { workspaceId: string }) {
         <DropdownMenuContent align="start" className="w-72">
           <DropdownMenuLabel className="truncate">{me?.email}</DropdownMenuLabel>
           {workspaces.map((w) => (
-            <DropdownMenuItem key={w.id} onSelect={() => router.push(`/w/${w.id}`)}>
+            <DropdownMenuItem key={w.id} onSelect={() => router.push(workspaceHref(w.id))}>
               <Initial name={w.name} />
               <span className="flex-1 truncate">{w.name}</span>
               {w.id === workspaceId && <Check />}
@@ -79,8 +85,16 @@ export function WorkspaceMenu({ workspaceId }: { workspaceId: string }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
-      <CreateWorkspaceDialog open={creating} onOpenChange={setCreating} />
+      <AccountDialog
+        open={accountOpen}
+        onOpenChange={setAccountOpen}
+        onCloseAutoFocus={focusTrigger}
+      />
+      <CreateWorkspaceDialog
+        open={creating}
+        onOpenChange={setCreating}
+        onCloseAutoFocus={focusTrigger}
+      />
     </>
   );
 }

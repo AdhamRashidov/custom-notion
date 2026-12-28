@@ -30,7 +30,7 @@ import {
 import { IdPipe, ZodPipe } from '../../../shared/presentation/zod.pipe.js';
 import { AccountService } from '../application/account.service.js';
 import { SessionService } from '../application/session.service.js';
-import { clearSession } from './session-cookie.js';
+import { clearSession } from './auth-cookies.js';
 
 const SessionId = createParamDecorator(
   (_: unknown, ctx: ExecutionContext) =>
