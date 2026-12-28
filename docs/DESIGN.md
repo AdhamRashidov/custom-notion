@@ -16,6 +16,13 @@ Haqiqiy Notion'dan (app.notion.com, 1280px oyna) 2026-12-28 da o'lchangan. Qaysi
 | Tanlangan tab foni                  | `rgb(33 27 23 / 0.05)`                 | `rgb(255 255 255 / 0.055)` |
 | Asosiy tugma: fon / matn            | `rgb(39 131 222)` / `rgb(243 249 253)` | bir xil                    |
 
+## Login va ro'yxatdan o'tish
+
+- Ustun 360px, markazda; logo tepada. Sarlavha va izoh 22px/26px, 600; izoh kulrang.
+- Yorliq 12px/500; maydon 40px, radius 8px, matn 15px, ichki chekka 16px, fokusda ko'k hoshiya.
+- "Continue" 40px, radius 8px, 14px/500, ko'k. Pastida "or continue with" va 72px balandlikdagi provayder tugmalari
+  (Notion'da qatorida uchta; bizda faqat Google, shuning uchun u to'liq kenglikda), so'ng "New user? Sign up".
+
 ## Sidebar
 
 - Kengligi 270px. Yuqorida yopish tugmasi 28×28, radius 6px, chapdan 12px.
@@ -60,6 +67,8 @@ Haqiqiy Notion'dan (app.notion.com, 1280px oyna) 2026-12-28 da o'lchangan. Qaysi
 - **Matn belgilanganda:** blok turi, rang, B, I, U, formatni tozalash, havola, chizilgan, kod, formula.
 - Sarlavhada Enter birinchi blokka o'tadi. Bo'sh ro'yxat qatorida Enter ro'yxatdan chiqaradi, ichkaridagisi avval bir
   daraja tashqariga suriladi. Ochiq toggle'dan keyingi Enter uning ichiga yozadi.
+
+**Bizda hali yo'q:** rasm/fayl bloklari (saqlash joyi kerak), blok menyusida "Copy link" va "Move to", menyuda qidiruv.
 
 ## Database xatti-harakati
 

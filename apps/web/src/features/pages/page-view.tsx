@@ -4,10 +4,12 @@ import type { PageDto } from '@nova/shared';
 import { SmilePlus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ErrorState } from '@/components/error-state';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { EditorHandle } from '@/features/editor/block-editor';
+import { PageEditor } from '@/features/editor/page-editor';
 import { OpenSidebarButton } from '@/features/sidebar/sidebar-toggle';
 import { APP_NAME } from '@/lib/config';
 import { pageHref } from '@/lib/routes';
@@ -21,6 +23,7 @@ import { usePage, useUpdatePage } from './use-pages';
 
 export function PageView({ workspaceId, pageId }: { workspaceId: string; pageId: string }) {
   const router = useRouter();
+  const editor = useRef<EditorHandle>(null);
   const { page, pages, error, refetch } = usePage(workspaceId, pageId);
   // Havolada boshqa workspace ko'rsatilgan: sahifa o'z manzilida ochiladi
   const correctHref = page && page.workspaceId !== workspaceId ? pageHref(page) : null;
@@ -51,9 +54,12 @@ export function PageView({ workspaceId, pageId }: { workspaceId: string; pageId:
               <h1 className="text-[40px] leading-[1.2] font-bold break-words">{pageTitle(page)}</h1>
             </>
           ) : (
-            <PageHeader key={page.id} page={page} />
+            <PageHeader key={page.id} page={page} onEnter={() => editor.current?.focus()} />
           )}
-          <ul className="mt-4">
+          <div className="mt-3">
+            <PageEditor key={page.id} page={page} ref={editor} />
+          </div>
+          <ul className="mt-2">
             {childrenOf(pages, page.id).map((child) => (
               <li key={child.id}>
                 <Link
@@ -72,7 +78,7 @@ export function PageView({ workspaceId, pageId }: { workspaceId: string; pageId:
   );
 }
 
-function PageHeader({ page }: { page: PageDto }) {
+function PageHeader({ page, onEnter }: { page: PageDto; onEnter: () => void }) {
   const { edit, save } = useUpdatePage(page);
   const changeIcon = (icon: string | null) => {
     edit({ icon });
@@ -97,7 +103,7 @@ function PageHeader({ page }: { page: PageDto }) {
           </Button>
         )}
       </IconPicker>
-      <PageTitle page={page} />
+      <PageTitle page={page} onEnter={onEnter} />
     </header>
   );
 }

@@ -19,7 +19,7 @@ function toSingleLine(input: HTMLTextAreaElement): string {
 }
 
 /** Sidebar yozish bilan bir vaqtda yangilanadi, serverga esa to'xtagandan keyin saqlanadi. */
-export function PageTitle({ page }: { page: PageDto }) {
+export function PageTitle({ page, onEnter }: { page: PageDto; onEnter: () => void }) {
   const { edit, save } = useUpdatePage(page);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -53,7 +53,7 @@ export function PageTitle({ page }: { page: PageDto }) {
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            e.currentTarget.blur();
+            onEnter();
           }
         }}
         onBlur={flush}

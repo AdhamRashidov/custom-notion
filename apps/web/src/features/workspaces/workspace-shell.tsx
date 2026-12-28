@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
+import { useSaveContentOnExit } from '@/features/editor/use-page-content';
 import { useSaveOnExit } from '@/features/pages/use-pages';
 import { Sidebar } from '@/features/sidebar/sidebar';
 import { useIsMobile } from '@/features/sidebar/use-is-mobile';
@@ -20,6 +21,7 @@ export function WorkspaceShell({
   const isMobile = useIsMobile();
   const pathname = usePathname();
   useSaveOnExit();
+  useSaveContentOnExit();
   // Telefonda sidebar kontent ustida ochiladi: sahifa tanlangach yopiladi
   useEffect(() => {
     if (isMobile) closeSidebar();

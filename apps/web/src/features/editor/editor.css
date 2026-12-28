@@ -1,0 +1,76 @@
+/* O'lchovlar haqiqiy Notion'dan: docs/DESIGN.md */
+.bn-root.bn-root {
+  --bn-editor-font-family: var(--font-sans);
+  --bn-editor-background: transparent;
+  --bn-editor-color: var(--foreground);
+  --bn-editor-indent-guide-color: transparent;
+  --bn-divider-border-color: var(--border);
+  --bn-toggle-button-color: var(--foreground);
+  --bn-toggle-control-hover-background: var(--accent);
+}
+.bn-editor {
+  padding-inline: 0;
+  line-height: 1.5;
+}
+.bn-editor .bn-block-group .bn-block-group {
+  margin-inline-start: 30px;
+}
+.bn-editor
+  .bn-block-content:is(
+    [data-content-type='bulletListItem'],
+    [data-content-type='numberedListItem']
+  )::before {
+  min-width: 30px;
+  padding-inline-end: 6px;
+}
+.bn-suggestion-menu {
+  width: 324px;
+}
+.bn-suggestion-menu [role='option'] {
+  height: 32px;
+}
+.bn-menu-item {
+  white-space: nowrap;
+}
+.bn-editor [data-content-type='heading'] {
+  font-weight: 600;
+  line-height: 1.3;
+}
+.bn-editor [data-content-type='heading'][data-level='1'],
+.bn-editor [data-content-type='heading']:not([data-level]) {
+  --level: 30px;
+  padding-top: 32px;
+}
+.bn-editor [data-content-type='heading'][data-level='2'] {
+  --level: 24px;
+  padding-top: 26px;
+}
+.bn-editor [data-content-type='heading'][data-level='3'] {
+  --level: 20px;
+  padding-top: 22px;
+}
+.bn-editor [data-content-type='heading'][data-level='4'] {
+  --level: 16px;
+  padding-top: 16px;
+}
+.bn-editor [data-content-type='quote'] blockquote {
+  border-left: 3px solid var(--foreground);
+  color: inherit;
+}
+.bn-editor .bn-block-content:is([data-content-type='paragraph'], [data-content-type='quote']) {
+  padding-block: 8px;
+}
+.bn-editor [data-content-type='checkListItem'] input {
+  width: 16px;
+  height: 16px;
+  margin-inline-end: 2px;
+}
+.bn-editor [data-content-type='table'] :is(th, td) {
+  border-color: var(--border);
+}
+/* Telefonda chapda ikkita tugmaga joy yo'q: "+" o'rniga "/" menyusi bor */
+@media (max-width: 640px) {
+  .bn-side-menu > button:first-child {
+    display: none;
+  }
+}

@@ -23,6 +23,8 @@ const STATUS: Record<ErrorCode, number> = {
   INTERNAL: 500,
 };
 
+const MAX_REPORTED_FIELDS = 20;
+
 @Catch()
 export class ErrorFilter implements ExceptionFilter {
   private readonly logger = new Logger(ErrorFilter.name);
@@ -39,7 +41,8 @@ export class ErrorFilter implements ExceptionFilter {
     }
     if (error instanceof ZodError) {
       const fields: Record<string, string> = {};
-      for (const issue of error.issues) fields[issue.path.join('.')] ??= issue.message;
+      for (const issue of error.issues.slice(0, MAX_REPORTED_FIELDS))
+        fields[issue.path.join('.')] ??= issue.message;
       const message = error.issues[0]?.message ?? 'Invalid input';
       return { status: STATUS.VALIDATION, body: { code: 'VALIDATION', message, fields } };
     }
@@ -47,7 +50,8 @@ export class ErrorFilter implements ExceptionFilter {
     if (error instanceof HttpException && error.getStatus() < 500) {
       const status = error.getStatus();
       const code = status === 404 ? 'NOT_FOUND' : 'RULE_VIOLATION';
-      return { status, body: { code, message: error.message } };
+      const message = status === 413 ? 'This is too large to save' : error.message;
+      return { status, body: { code, message } };
     }
     this.logger.error(describeError(error));
     if (isTemporary(error)) {

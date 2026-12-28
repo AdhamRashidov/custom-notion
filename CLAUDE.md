@@ -38,6 +38,15 @@ Buyruqlar va tuzilma: [README.md](README.md). Nima quriladi, nima yo'q: [docs/SC
 - Trash butun daraxtga `trashed_root_id` qo'yadi; ro'yxatda faqat ildiz ko'rinadi va faqat u tiklanadi/o'chiriladi.
   Ildiz butunlay o'chirilganda ostidagi alohida o'chirilgan sahifalar Trash'da mustaqil qoladi.
 
+## Sahifa kontenti
+
+- Bloklar alohida `page_contents` jadvalida, `json` ustunida (`jsonb` katta sonlarni shishiradi). Saqlash `version` bilan:
+  eski versiya ustidan yozish 409 beradi, aynan shu bloklarni qayta yuborish esa muvaffaqiyat.
+- Umumiy body chegarasi 100 KB. Kattasi kerak yo'l `large-json-body.ts` ga yoziladi: u faqat sessiya tekshirilgach o'qiladi.
+- Web'da kontentning egasi `editor/content-session.ts`. Muharrir faqat o'zi ochilgan sessiyaga yozadi; saqlanmagani
+  sahifa yopilganda `content-backup.ts` orqali brauzerda qoladi va keyingi ochilishda tiklanadi.
+- Blok turlari ro'yxati va tartibi bitta joyda: `editor/schema.ts` (`BLOCK_MENU`).
+
 ## Web
 
 - Server holati TanStack Query'da, brauzer UI holati `lib/ui-store.ts` da.

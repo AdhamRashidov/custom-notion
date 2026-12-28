@@ -1,10 +1,11 @@
-import { USE_CASES, WORKSPACE_ROLES } from '@nova/shared';
+import { type ContentBlock, USE_CASES, WORKSPACE_ROLES } from '@nova/shared';
 import { isNotNull, sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
   customType,
   index,
   integer,
+  json,
   pgTable,
   primaryKey,
   text,
@@ -138,3 +139,13 @@ export const pages = pgTable(
     index('pages_trashed_root_idx').on(t.trashedRootId).where(isNotNull(t.trashedRootId)),
   ],
 );
+
+/** Alohida jadval: sahifalar ro'yxati og'ir kontentni birga o'qimaydi. */
+export const pageContents = pgTable('page_contents', {
+  pageId: uuid('page_id')
+    .primaryKey()
+    .references(() => pages.id, { onDelete: 'cascade' }),
+  // jsonb emas: u 1e308 kabi sonni 309 xonali qilib yozadi va 2 MB hujjat 100 MB ga aylanadi
+  blocks: json().$type<ContentBlock[]>().notNull(),
+  version: integer().notNull(),
+});
