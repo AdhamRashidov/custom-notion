@@ -11,10 +11,10 @@ export const textSchema = (max: number) =>
     .max(max, `Use at most ${max} characters`)
     .refine((value) => !value.includes('\u0000'), 'Remove unsupported characters');
 
-/** Bir qatorli majburiy nom. */
+/** Bir qatorli majburiy nom: qator tashlashlar xatlarda begona matn qo'shishga yo'l ochardi. */
 export const nameSchema = (emptyMessage: string) =>
   textSchema(80)
-    .overwrite((value) => value.trim())
+    .overwrite((value) => value.replace(/[\s\p{Cc}]+/gu, ' ').trim())
     .min(1, emptyMessage);
 
 export const emailAddressSchema = z

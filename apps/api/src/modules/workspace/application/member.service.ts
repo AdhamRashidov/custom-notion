@@ -15,7 +15,7 @@ import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
 import { WebUrl } from '../../../shared/application/web-url.js';
 import { ForbiddenError, NotFoundError } from '../../../shared/domain/domain-error.js';
 import { type LinkedWorkspace, MemberRepository } from '../domain/member.repository.js';
-import { assertCanLoseOwner, inviteLimit } from '../domain/members.js';
+import { assertCanLoseOwner, inviteLimit, isInviteToken } from '../domain/members.js';
 import { canManageWorkspace } from '../domain/workspace.js';
 import { inviteEmail } from './invite-email.js';
 import { WorkspaceService } from './workspace.service.js';
@@ -55,7 +55,7 @@ export class MemberService {
       (await this.members.list(workspaceId)).map((m) => m.email.toLowerCase()),
     );
     const fresh = [...new Set(emails)].filter((email) => !joined.has(email));
-    for (let i = 0; i < fresh.length; i++) await this.limiter.consume(inviteLimit(inviter.id));
+    await this.limiter.consume(inviteLimit(inviter.id), fresh.length);
     await this.uow.run(async () => {
       await this.members.saveInvites(
         fresh.map((email) => ({ workspaceId, email, role, invitedBy: inviter.id })),
@@ -100,7 +100,7 @@ export class MemberService {
   }
 
   async preview(token: string): Promise<LinkedWorkspace> {
-    const workspace = await this.members.findByInviteToken(token);
+    const workspace = isInviteToken(token) ? await this.members.findByInviteToken(token) : null;
     if (!workspace) throw new NotFoundError('This invite link is no longer valid');
     return workspace;
   }

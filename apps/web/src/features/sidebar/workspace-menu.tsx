@@ -64,9 +64,11 @@ export function WorkspaceMenu({ workspaceId }: { workspaceId: string }) {
             </div>
           )}
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => setSettingsTab('account')}>
-            <Settings /> Settings
-          </DropdownMenuItem>
+          {current && (
+            <DropdownMenuItem onSelect={() => setSettingsTab('account')}>
+              <Settings /> Settings
+            </DropdownMenuItem>
+          )}
           {current?.role === 'owner' && (
             <DropdownMenuItem onSelect={() => setSettingsTab('members')}>
               <Mail /> Invite members

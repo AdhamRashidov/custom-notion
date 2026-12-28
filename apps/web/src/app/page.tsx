@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ErrorState } from '@/components/error-state';
 import { useMe } from '@/features/auth/use-auth';
 import { PageSkeleton } from '@/features/pages/page-view';
@@ -17,21 +17,21 @@ export default function HomePage() {
   const me = useMe();
   const workspaces = useWorkspaces();
   const lastId = useUiStore((s) => s.lastWorkspaceId);
-  const workspace = workspaces.data?.find((w) => w.id === lastId) ?? workspaces.data?.[0];
+  const list = workspaces.data;
+  const workspace = list?.find((w) => w.id === lastId) ?? list?.[0];
   const onboarded = me.data?.onboarded;
-  const target =
-    onboarded === false ? '/onboarding' : onboarded && workspace && workspaceHref(workspace.id);
-  const hasNoWorkspace = onboarded && workspaces.data?.length === 0;
+  const next = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!target) return;
-    const next = takeNext();
-    if (target === '/onboarding') router.replace(withNext(target, next));
-    else router.replace(next === '/' ? target : next);
-  }, [target, router]);
+    if (onboarded === undefined || !list) return;
+    next.current ??= takeNext();
+    if (!onboarded) router.replace(withNext('/onboarding', next.current));
+    else if (next.current !== '/') router.replace(next.current);
+    else if (workspace) router.replace(workspaceHref(workspace.id));
+  }, [onboarded, list, workspace, router]);
 
   const failed = [me, workspaces].find((q) => q.error);
-  if (hasNoWorkspace) return <NoWorkspace />;
+  if (onboarded && list?.length === 0) return <NoWorkspace />;
   if (!failed?.error) return <PageSkeleton />;
   return <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />;
 }

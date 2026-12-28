@@ -4,7 +4,7 @@ import { NotFoundError } from '../../../shared/domain/domain-error.js';
 import { WorkspaceService } from '../../workspace/application/workspace.service.js';
 import { type OpenSession, SessionService, type SignedIn } from './session.service.js';
 
-const MAX_ACCOUNTS = 5;
+export const MAX_ACCOUNTS = 5;
 
 /**
  * Bitta brauzerda ochilgan hisoblar. Holati faqat cookie'dagi tokenlar ro'yxati (birinchisi sukutdagi);

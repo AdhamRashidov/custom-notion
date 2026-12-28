@@ -75,4 +75,14 @@ describe('bir brauzerda bir nechta hisob', () => {
     const res = await agent.get('/api/v1/auth/accounts').expect(200);
     expect(res.body.data).toHaveLength(5);
   });
+
+  it('qo`lda yozilgan uzun cookie`dan faqat 5 ta token tekshiriladi', async () => {
+    const { agent, firstId } = await setup();
+    const junk = Array.from({ length: 200 }, (_, i) => `soxta${i}`);
+    const res = await agent.get('/api/v1/auth/accounts').expect(200);
+    expect(res.body.data).toHaveLength(2);
+    agent.jar.setCookie(`nova_accounts=${junk.join()}`, '127.0.0.1', '/');
+    const after = await agent.get('/api/v1/auth/accounts').expect(200);
+    expect(after.body.data.map((a: AccountDto) => a.id)).not.toContain(firstId);
+  });
 });

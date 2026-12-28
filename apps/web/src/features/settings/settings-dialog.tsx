@@ -47,7 +47,7 @@ export function SettingsDialog({ workspace, tab, onTabChange, onCloseAutoFocus }
       >
         <nav
           aria-label="Settings"
-          className="bg-sidebar flex shrink-0 gap-1 overflow-x-auto p-2 max-md:border-b max-md:pr-10 md:w-56 md:flex-col"
+          className="bg-sidebar flex shrink-0 gap-1 overflow-x-auto p-2 max-md:mr-10 max-md:bg-transparent md:w-56 md:flex-col"
         >
           {GROUPS.map(([title, tabs]) => (
             <div key={title} className="flex gap-1 md:mb-3 md:flex-col md:gap-px">

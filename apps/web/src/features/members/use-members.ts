@@ -10,6 +10,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { WORKSPACES } from '@/features/workspaces/use-workspaces';
 import { api } from '@/lib/api-client';
+import { reloadAt } from '@/lib/reload-at';
 
 const membersKey = (workspaceId: string) => ['members', workspaceId];
 
@@ -67,6 +68,15 @@ export const useRemoveMember = (workspaceId: string) =>
   useMembersMutation(workspaceId, (memberId: string, path) =>
     api<null>('DELETE', `${path}/members/${memberId}`),
   );
+
+/** `onSuccess` hook'ning o'zida: ro'yxat yangilanganda oyna yopilib ketsa ham o'tish bajariladi. */
+export function useLeaveWorkspace(workspaceId: string) {
+  return useMutation({
+    mutationFn: (memberId: string) =>
+      api<null>('DELETE', `/workspaces/${workspaceId}/members/${memberId}`),
+    onSuccess: () => reloadAt('/'),
+  });
+}
 
 export function useInvitePreview(token: string) {
   return useQuery({

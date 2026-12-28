@@ -24,8 +24,9 @@ export async function proxy(req: NextRequest) {
 
   if (AUTH_PAGES.includes(pathname)) {
     const next = safePath(searchParams.get('next') ?? undefined);
-    const isAdding = searchParams.has(ADD_ACCOUNT_PARAM);
-    return !isAdding && (await isSignedIn(req)) ? redirect(next) : NextResponse.next();
+    // Google xatosi ham shu sahifada ko'rsatiladi
+    const mustShow = searchParams.has(ADD_ACCOUNT_PARAM) || searchParams.has('error');
+    return !mustShow && (await isSignedIn(req)) ? redirect(next) : NextResponse.next();
   }
   return req.cookies.has(SESSION_COOKIE)
     ? NextResponse.next()

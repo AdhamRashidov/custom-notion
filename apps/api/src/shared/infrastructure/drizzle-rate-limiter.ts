@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { inArray, lt, lte, or, sql } from 'drizzle-orm';
+import { inArray, lte, or, sql } from 'drizzle-orm';
 import { RateLimitedError } from '../domain/domain-error.js';
 import { Database } from './database/database.js';
 import { rateLimits } from './database/schema.js';
@@ -13,9 +13,9 @@ export class DrizzleRateLimiter extends RateLimiter {
     super();
   }
 
-  async consume({ quotas, message }: RateLimit): Promise<void> {
+  async consume({ quotas, message }: RateLimit, amount = 1): Promise<void> {
     for (const quota of quotas) {
-      if (!(await this.take(quota))) throw new RateLimitedError(message);
+      if (!(await this.take(quota, amount))) throw new RateLimitedError(message);
     }
   }
 
@@ -28,20 +28,20 @@ export class DrizzleRateLimiter extends RateLimiter {
   }
 
   /** Rad etilgan urinish hisoblagichni oshirmaydi, aks holda refund joy bo'shatmas edi. */
-  private async take({ key, limit, windowMs }: Quota): Promise<boolean> {
+  private async take({ key, limit, windowMs }: Quota, amount: number): Promise<boolean> {
     const now = new Date();
     const resetsAt = new Date(now.getTime() + windowMs);
     const expired = lte(rateLimits.resetsAt, now);
     const rows = await this.db.client
       .insert(rateLimits)
-      .values({ key, count: 1, resetsAt })
+      .values({ key, count: amount, resetsAt })
       .onConflictDoUpdate({
         target: rateLimits.key,
         set: {
-          count: sql`case when ${expired} then 1 else ${rateLimits.count} + 1 end`,
+          count: sql`case when ${expired} then ${amount}::int else ${rateLimits.count} + ${amount}::int end`,
           resetsAt: sql`case when ${expired} then excluded.resets_at else ${rateLimits.resetsAt} end`,
         },
-        setWhere: or(expired, lt(rateLimits.count, limit)),
+        setWhere: or(expired, lte(rateLimits.count, limit - amount)),
       })
       .returning({ key: rateLimits.key });
     return rows.length > 0;

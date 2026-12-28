@@ -74,7 +74,9 @@ describe("a'zolar", () => {
       owner.call<InviteLinkDto>('put', `${path}/invite-link`, { enabled });
     const { inviteToken: old } = await link(true);
     const { inviteToken: token } = await link(true);
-    await guest.call('get', `/invites/${old}`, undefined, 404);
+    for (const dead of [old, '%00', 'x'.repeat(5000)]) {
+      await guest.call('get', `/invites/${dead}`, undefined, 404);
+    }
     const preview = await guest.call<InvitePreviewDto>('get', `/invites/${token}`);
     expect(preview).toEqual({ id: owner.workspace.id, name: owner.workspace.name, memberCount: 1 });
     await guest.call('post', `/invites/${token}`);
@@ -140,5 +142,15 @@ describe("a'zolar", () => {
     const many = () => Array.from({ length: 20 }, newEmail);
     for (let i = 0; i < 4; i++) await invite(many());
     await invite(many(), 'member', 429);
+    await invite([newEmail()]); // rad etilgani kvotani sarflamaydi
+  });
+
+  it("nomdagi qator tashlash xatga begona matn qo'sha olmaydi", async () => {
+    const { owner, path, invite } = await setup();
+    await owner.call('patch', path, { name: 'Acme.\n\nBloklandi:\u2028 http://evil.test' });
+    const email = newEmail();
+    await invite([email]);
+    const letter = t.mailer.messages.findLast((m) => m.to === email);
+    expect(letter?.text).toContain('in Acme. Bloklandi: http://evil.test.\n');
   });
 });

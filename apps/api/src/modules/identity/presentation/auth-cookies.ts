@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { SESSION_COOKIE } from '@nova/shared';
 import type { CookieOptions, Request, Response } from 'express';
 import { env } from '../../../config/env.js';
+import { MAX_ACCOUNTS } from '../application/browser-accounts.service.js';
 import { SESSION_TTL_MS } from '../application/session.service.js';
 
 const FLOW_COOKIE = 'nova_flow';
@@ -28,7 +29,10 @@ function read(req: Request, name: string): string | null {
 export const readTokens = (req: Request): string[] => {
   const active = read(req, SESSION_COOKIE);
   const others = read(req, ACCOUNTS_COOKIE)?.split(',') ?? [];
-  return [...new Set([active, ...others])].filter((token): token is string => Boolean(token));
+  // Har bir token bazadan so'raladi: qo'lda yozilgan uzun cookie serverni band qilmasin
+  return [...new Set([active, ...others])]
+    .filter((token): token is string => Boolean(token))
+    .slice(0, MAX_ACCOUNTS);
 };
 
 export function writeTokens(res: Response, [active, ...others]: string[]): void {

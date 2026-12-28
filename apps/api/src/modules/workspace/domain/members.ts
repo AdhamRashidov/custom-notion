@@ -14,6 +14,9 @@ export function assertCanLoseOwner(members: MemberDto[], userId: string): void {
   }
 }
 
+/** Havoladagi belgi; bazaga faqat shu ko'rinishdagisi yuboriladi. */
+export const isInviteToken = (token: string) => /^[\w-]{32}$/.test(token);
+
 export const inviteLimit = (userId: string): RateLimit => ({
   message: 'Too many invites. Try again in an hour',
   quotas: [{ key: `invite:${userId}`, limit: 100, windowMs: 60 * 60_000 }],

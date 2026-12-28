@@ -10,11 +10,16 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMe } from '@/features/auth/use-auth';
 import { SettingsSection } from '@/features/settings/settings-section';
-import { reloadAt } from '@/lib/reload-at';
 import { InviteForm } from './invite-form';
 import { InviteLink } from './invite-link';
 import { ROLES } from './roles';
-import { useCancelInvite, useChangeRole, useMembers, useRemoveMember } from './use-members';
+import {
+  useCancelInvite,
+  useChangeRole,
+  useLeaveWorkspace,
+  useMembers,
+  useRemoveMember,
+} from './use-members';
 
 export function MembersSettings({ workspace }: { workspace: WorkspaceDto }) {
   const { data, error, refetch } = useMembers(workspace.id);
@@ -37,7 +42,12 @@ export function MembersSettings({ workspace }: { workspace: WorkspaceDto }) {
       <SettingsSection title={`Members (${data.members.length})`}>
         <ul className="divide-y">
           {data.members.map((member) => (
-            <MemberRow key={member.id} member={member} workspace={workspace} />
+            <MemberRow
+              key={member.id}
+              member={member}
+              workspace={workspace}
+              hasInviteLink={data.inviteToken !== null}
+            />
           ))}
         </ul>
       </SettingsSection>
@@ -71,25 +81,23 @@ const RoleName = ({ role }: { role: WorkspaceRole }) => (
   <span className="text-muted-foreground px-1.5">{ROLES.find(([id]) => id === role)?.[1]}</span>
 );
 
-function MemberRow({ member, workspace }: { member: MemberDto; workspace: WorkspaceDto }) {
+type MemberRowProps = { member: MemberDto; workspace: WorkspaceDto; hasInviteLink: boolean };
+
+function MemberRow({ member, workspace, hasInviteLink }: MemberRowProps) {
   const { data: me } = useMe();
   const changeRole = useChangeRole(workspace.id);
-  const remove = useRemoveMember(workspace.id);
+  const removal = useRemoveMember(workspace.id);
+  const leaving = useLeaveWorkspace(workspace.id);
   const [confirming, setConfirming] = useState(false);
   const isOwner = workspace.role === 'owner';
   const isMe = member.id === me?.id;
+  const remove = isMe ? leaving : removal;
   const name = member.name || member.email;
 
-  const confirmRemoval = () =>
-    remove.mutate(member.id, {
-      onSuccess: () => isMe && reloadAt('/'),
-      onError: () => setConfirming(false),
-    });
-
   return (
-    <li className="flex min-h-13 items-center gap-2.5 py-1.5">
+    <li className="flex min-h-13 flex-wrap items-center gap-2.5 py-1.5">
       <Initial name={name} className="size-7 rounded-full" />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-32 flex-1">
         <span className="block truncate font-medium">
           {name}
           {isMe && <span className="text-muted-foreground font-normal"> (you)</span>}
@@ -115,11 +123,11 @@ function MemberRow({ member, workspace }: { member: MemberDto; workspace: Worksp
           description={
             isMe
               ? 'You’ll lose access to its pages until someone invites you again.'
-              : `They’ll lose access to every page in ${workspace.name}. Pages they created stay.`
+              : `They’ll lose access to every page in ${workspace.name}. Pages they created stay.${hasInviteLink ? ' They can still rejoin with the invite link: generate a new one to stop that.' : ''}`
           }
           confirmLabel={isMe ? 'Leave workspace' : 'Remove'}
           pending={remove.isPending}
-          onConfirm={confirmRemoval}
+          onConfirm={() => remove.mutate(member.id, { onError: () => setConfirming(false) })}
         >
           <Button variant="outline" aria-label={isMe ? 'Leave workspace' : `Remove ${name}`}>
             {isMe ? 'Leave' : 'Remove'}
