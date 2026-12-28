@@ -7,7 +7,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { PageActions } from '@/features/pages/page-actions';
 import { PageIcon } from '@/features/pages/page-icon';
-import { childrenOf, pageTitle } from '@/features/pages/page-tree';
+import { childrenOf, pageTitle, untitled } from '@/features/pages/page-tree';
 import { useCreatePage, useUpdatePage } from '@/features/pages/use-pages';
 import { pageHref } from '@/lib/routes';
 import { useUiStore } from '@/lib/ui-store';
@@ -27,7 +27,9 @@ export function PageRow({ page, pages, depth }: Props) {
   const open = useUiStore((s) => s.expanded[page.id] ?? false);
   const setExpanded = useUiStore((s) => s.setExpanded);
   const create = useCreatePage(page.workspaceId);
-  const children = childrenOf(pages, page.id);
+  // Jadval qatorlari yuzlab bo'lishi mumkin: ular sidebar'da emas, jadvalning o'zida
+  const isDatabase = page.kind === 'database';
+  const children = isDatabase ? [] : childrenOf(pages, page.id);
   const active = pageId === page.id;
   const title = pageTitle(page);
   const indent = Math.min(depth, MAX_INDENT) * INDENT_PX;
@@ -46,22 +48,26 @@ export function PageRow({ page, pages, depth }: Props) {
         )}
         style={{ paddingLeft: 10 + indent }}
       >
-        <button
-          aria-label={`${open ? 'Collapse' : 'Expand'} ${title}`}
-          aria-expanded={open}
-          className="group/toggle hover:bg-accent flex h-5 min-w-5 shrink-0 items-center justify-center rounded-sm [@media(hover:none)]:h-7"
-          onClick={() => setExpanded(page.id, !open)}
-        >
-          <ChevronRight
-            className={cn(
-              'hidden size-4 transition-transform group-hover/row:block group-focus-visible/toggle:block [@media(hover:none)]:block',
-              open && 'rotate-90',
-            )}
-          />
-          <span className="group-hover/row:hidden group-focus-visible/toggle:hidden">
-            <PageIcon icon={page.icon} />
-          </span>
-        </button>
+        {isDatabase ? (
+          <PageIcon page={page} className="mx-px" />
+        ) : (
+          <button
+            aria-label={`${open ? 'Collapse' : 'Expand'} ${title}`}
+            aria-expanded={open}
+            className="group/toggle hover:bg-accent flex h-5 min-w-5 shrink-0 items-center justify-center rounded-sm [@media(hover:none)]:h-7"
+            onClick={() => setExpanded(page.id, !open)}
+          >
+            <ChevronRight
+              className={cn(
+                'hidden size-4 transition-transform group-hover/row:block group-focus-visible/toggle:block [@media(hover:none)]:block',
+                open && 'rotate-90',
+              )}
+            />
+            <span className="group-hover/row:hidden group-focus-visible/toggle:hidden">
+              <PageIcon page={page} />
+            </span>
+          </button>
+        )}
         {renaming ? (
           <RenameInput page={page} onDone={() => setRenaming(false)} />
         ) : (
@@ -84,14 +90,17 @@ export function PageRow({ page, pages, depth }: Props) {
             className={iconButton}
             disabled={create.isPending}
             onClick={() =>
-              create.mutate({ parentId: page.id }, { onSuccess: () => setExpanded(page.id, true) })
+              create.mutate(
+                { parentId: page.id },
+                { onSuccess: () => setExpanded(page.id, !isDatabase) },
+              )
             }
           >
             <Plus />
           </button>
         </span>
       </div>
-      {open && (
+      {open && !isDatabase && (
         <ul className="mt-px space-y-px">
           {children.map((child) => (
             <PageRow key={child.id} page={child} pages={pages} depth={depth + 1} />
@@ -123,7 +132,7 @@ function RenameInput({ page, onDone }: { page: PageDto; onDone: () => void }) {
       aria-label="Rename page"
       maxLength={PAGE_TITLE_MAX}
       value={title}
-      placeholder="New page"
+      placeholder={untitled(page)}
       className="bg-background ring-ring/60 text-foreground min-w-0 flex-1 rounded-sm px-1 ring-2 outline-none"
       onFocus={(e) => e.target.select()}
       onChange={(e) => setTitle(e.target.value)}

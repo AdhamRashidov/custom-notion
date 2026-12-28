@@ -54,7 +54,7 @@ export function TrashPopover({ workspaceId, children }: Props) {
               key={page.id}
               className="hover:bg-accent flex h-8 items-center gap-2 rounded-md px-2 text-sm"
             >
-              <PageIcon icon={page.icon} />
+              <PageIcon page={page} />
               <Link
                 href={pageHref(page)}
                 onClick={() => setOpen(false)}

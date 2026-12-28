@@ -11,6 +11,7 @@ import { PageController } from './presentation/page.controller.js';
 @Module({
   imports: [WorkspaceModule],
   controllers: [PageController],
+  exports: [PageService],
   providers: [
     PageService,
     PageContentService,

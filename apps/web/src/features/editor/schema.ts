@@ -51,6 +51,7 @@ export const editorDictionary = {
 };
 
 export const PAGE_ITEM = 'Page';
+export const DATABASE_ITEM = 'Database';
 /** Menyudagi tartib va o'ngda ko'rinadigan markdown qisqartmasi. Bu yerda yo'q blok menyuga chiqmaydi. */
 export const BLOCK_MENU: [title: string, shortcut?: string][] = [
   ['Text'],
@@ -63,6 +64,7 @@ export const BLOCK_MENU: [title: string, shortcut?: string][] = [
   ['To-do list', '[]'],
   ['Toggle list', '>'],
   [PAGE_ITEM],
+  [DATABASE_ITEM],
   ['Quote', '"'],
   ['Table'],
   ['Divider', '---'],

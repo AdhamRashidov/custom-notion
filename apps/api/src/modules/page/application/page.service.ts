@@ -13,6 +13,7 @@ function toDto(page: Page): PageDto {
     id: s.id,
     workspaceId: s.workspaceId,
     parentId: s.parentId,
+    kind: s.kind,
     title: s.title,
     icon: s.icon,
     position: s.position,

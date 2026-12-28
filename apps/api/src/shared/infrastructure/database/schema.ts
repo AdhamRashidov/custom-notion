@@ -1,4 +1,12 @@
-import { type ContentBlock, USE_CASES, WORKSPACE_ROLES } from '@nova/shared';
+import {
+  type ContentBlock,
+  PAGE_KINDS,
+  type Property,
+  type RowValues,
+  type TableView,
+  USE_CASES,
+  WORKSPACE_ROLES,
+} from '@nova/shared';
 import { isNotNull, sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -6,6 +14,7 @@ import {
   index,
   integer,
   json,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -123,6 +132,7 @@ export const pages = pgTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     parentId: uuid('parent_id').references((): AnyPgColumn => pages.id, { onDelete: 'cascade' }),
+    kind: text({ enum: PAGE_KINDS }).notNull().default('page'),
     title: text().notNull(),
     icon: text(),
     position: orderKey().notNull(),
@@ -148,4 +158,21 @@ export const pageContents = pgTable('page_contents', {
   // jsonb emas: u 1e308 kabi sonni 309 xonali qilib yozadi va 2 MB hujjat 100 MB ga aylanadi
   blocks: json().$type<ContentBlock[]>().notNull(),
   version: integer().notNull(),
+});
+
+/** Database sahifasining ustunlari va ko'rinishi. Sozlanmagan database'da qator bo'lmaydi. */
+export const databases = pgTable('databases', {
+  pageId: uuid('page_id')
+    .primaryKey()
+    .references(() => pages.id, { onDelete: 'cascade' }),
+  properties: jsonb().$type<Property[]>().notNull(),
+  view: jsonb().$type<TableView>().notNull(),
+});
+
+/** Jadval qatorining qiymatlari. `jsonb`: har bir katak alohida, boshqalariga tegmasdan yoziladi. */
+export const pageProperties = pgTable('page_properties', {
+  pageId: uuid('page_id')
+    .primaryKey()
+    .references(() => pages.id, { onDelete: 'cascade' }),
+  values: jsonb().$type<RowValues>().notNull(),
 });

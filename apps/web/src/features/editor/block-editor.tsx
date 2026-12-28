@@ -2,7 +2,7 @@
 
 import '@blocknote/shadcn/style.css';
 import './editor.css';
-import type { ContentBlock } from '@nova/shared';
+import type { ContentBlock, PageKind } from '@nova/shared';
 import {
   BasicTextStyleButton,
   BlockTypeSelect,
@@ -14,10 +14,11 @@ import {
   SideMenuController,
   useBlockNoteEditor,
   useCreateBlockNote,
+  useEditorState,
 } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
 import { useTheme } from 'next-themes';
-import { type Ref, useImperativeHandle } from 'react';
+import { type ReactNode, type Ref, useImperativeHandle } from 'react';
 import { duplicateShortcut, turnIntoItems } from './block-actions';
 import { BlockMenu } from './block-menu';
 import type { ContentSession } from './content-session';
@@ -31,7 +32,8 @@ export type EditorHandle = { focus: () => void };
 type Props = {
   session: ContentSession;
   editable: boolean;
-  onCreatePage: () => void;
+  emptyState?: ReactNode;
+  onCreatePage: (kind: PageKind) => void;
   ref?: Ref<EditorHandle>;
 };
 
@@ -49,7 +51,7 @@ const Toolbar = () => (
 );
 const BlockSideMenu = () => <SideMenu dragHandleMenu={BlockMenu} />;
 
-export default function BlockEditor({ session, editable, onCreatePage, ref }: Props) {
+export default function BlockEditor({ session, editable, emptyState, onCreatePage, ref }: Props) {
   const { resolvedTheme } = useTheme();
   const editor = useCreateBlockNote({
     schema: editorSchema,
@@ -63,20 +65,25 @@ export default function BlockEditor({ session, editable, onCreatePage, ref }: Pr
   const scheduleSave = useAutosave(session, () => editor.document as ContentBlock[]);
   useImperativeHandle(ref, () => ({ focus: () => editor.focus() }), [editor]);
 
+  const isEmpty = useEditorState({ editor, selector: (state) => state.editor.isEmpty });
+
   return (
-    <BlockNoteView
-      editor={editor}
-      editable={editable}
-      theme={resolvedTheme === 'dark' ? 'dark' : 'light'}
-      onChange={scheduleSave}
-      onDropCapture={rejectDroppedFiles}
-      formattingToolbar={false}
-      sideMenu={false}
-      slashMenu={false}
-    >
-      <FormattingToolbarController formattingToolbar={Toolbar} />
-      <SideMenuController sideMenu={BlockSideMenu} />
-      <SlashMenu onCreatePage={onCreatePage} />
-    </BlockNoteView>
+    <>
+      <BlockNoteView
+        editor={editor}
+        editable={editable}
+        theme={resolvedTheme === 'dark' ? 'dark' : 'light'}
+        onChange={scheduleSave}
+        onDropCapture={rejectDroppedFiles}
+        formattingToolbar={false}
+        sideMenu={false}
+        slashMenu={false}
+      >
+        <FormattingToolbarController formattingToolbar={Toolbar} />
+        <SideMenuController sideMenu={BlockSideMenu} />
+        <SlashMenu onCreatePage={onCreatePage} />
+      </BlockNoteView>
+      {editable && isEmpty && emptyState}
+    </>
   );
 }

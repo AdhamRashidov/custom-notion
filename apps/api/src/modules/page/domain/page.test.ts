@@ -4,6 +4,7 @@ import { Page } from './page.js';
 const active = Page.create({
   workspaceId: 'w',
   parentId: null,
+  kind: 'page' as const,
   title: 'A',
   icon: null,
   position: 'a0',

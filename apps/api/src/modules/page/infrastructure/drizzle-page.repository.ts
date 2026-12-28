@@ -79,10 +79,10 @@ export class DrizzlePageRepository extends PageRepository {
     await this.db.client.insert(pages).values(page.snapshot);
   }
 
-  async edit(id: string, { title, icon }: UpdatePageInput): Promise<Page | null> {
+  async edit(id: string, { title, icon, kind }: UpdatePageInput): Promise<Page | null> {
     const [row] = await this.db.client
       .update(pages)
-      .set({ title, icon, updatedAt: new Date() })
+      .set({ title, icon, kind, updatedAt: new Date() })
       .where(and(eq(pages.id, id), isNull(pages.trashedAt)))
       .returning();
     return row ? Page.restoreFrom(row) : null;

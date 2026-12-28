@@ -31,6 +31,15 @@
   --sidebar: #f9f8f7;
   --sidebar-foreground: #5f5e59;
   --sidebar-border: #f0efed;
+  --option-gray: #e9e8e6;
+  --option-brown: #eee0da;
+  --option-orange: #fadec9;
+  --option-yellow: #fdecc8;
+  --option-green: #dbeddb;
+  --option-blue: #d3e5ef;
+  --option-purple: #e8deee;
+  --option-pink: #f5e0e9;
+  --option-red: #ffe2dd;
 }
 
 .dark {
@@ -54,6 +63,15 @@
   --sidebar: #202020;
   --sidebar-foreground: #bcbab6;
   --sidebar-border: #2c2c2b;
+  --option-gray: #4a4a48;
+  --option-brown: #603b2c;
+  --option-orange: #854c1d;
+  --option-yellow: #7a5a24;
+  --option-green: #2b593f;
+  --option-blue: #28456c;
+  --option-purple: #492f64;
+  --option-pink: #69314c;
+  --option-red: #6e3630;
 }
 
 @theme inline {
@@ -99,4 +117,24 @@
   [role='menuitem'] {
     cursor: pointer;
   }
+}
+
+.nova-calendar.rdp-root {
+  --rdp-accent-color: var(--primary);
+  --rdp-accent-background-color: color-mix(in srgb, var(--primary) 18%, transparent);
+  --rdp-today-color: var(--destructive);
+  --rdp-day-height: 32px;
+  --rdp-day-width: 38px;
+  --rdp-day_button-height: 30px;
+  --rdp-day_button-width: 30px;
+  --rdp-nav_button-height: 28px;
+  --rdp-nav_button-width: 28px;
+  --rdp-nav-height: 28px;
+  font-size: 13px;
+}
+.nova-calendar .rdp-caption_label {
+  font-size: 14px;
+}
+.nova-calendar .rdp-selected {
+  font-size: inherit;
 }

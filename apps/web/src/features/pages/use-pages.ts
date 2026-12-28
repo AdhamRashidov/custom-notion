@@ -57,7 +57,11 @@ export function useTrash(workspaceId: string, enabled: boolean) {
 }
 
 /** Yo'ldagi so'rovlar bekor qilinadi, aks holda ularning eski javobi o'zgarishni bosib ketadi. */
-async function patchCached(client: QueryClient, page: PageDto, changes: Partial<PageDto>) {
+export async function patchCachedPage(
+  client: QueryClient,
+  page: PageDto,
+  changes: Partial<PageDto>,
+) {
   const patch = (p: PageDto) => (p.id === page.id ? { ...p, ...changes } : p);
   await Promise.all([
     client.cancelQueries({ queryKey: listKey(page.workspaceId) }),
@@ -73,18 +77,58 @@ const refreshPage = (client: QueryClient, page: PageDto) =>
     client.invalidateQueries({ queryKey: pageKey(page.id) }),
   ]);
 
+/** Yaratilgan sahifa ro'yxat qayta olinishini kutmasdan ko'rinadi. */
+export async function addCachedPage(
+  client: QueryClient,
+  page: PageDto,
+  where: 'start' | 'end' = 'end',
+) {
+  const queryKey = listKey(page.workspaceId);
+  await client.cancelQueries({ queryKey });
+  client.setQueryData<PageDto[]>(
+    queryKey,
+    (list) => list && (where === 'start' ? [page, ...list] : [...list, page]),
+  );
+  void client.invalidateQueries({ queryKey });
+}
+
+/** Jadval faqat server uni yaratgach ochiladi: ungacha uning ma'lumoti yo'q. */
+export function useTurnIntoDatabase(page: PageDto) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => patchPage(page.id, { kind: 'database' }),
+    onSuccess: ({ kind, updatedAt }) => patchCachedPage(client, page, { kind, updatedAt }),
+  });
+}
+
+/** Qo'shnilari orasidagi o'rnini almashtiradi; `afterId: null` = ro'yxat boshi. */
+export function useReorderPage(workspaceId: string) {
+  const client = useQueryClient();
+  const queryKey = listKey(workspaceId);
+  return useMutation({
+    mutationFn: ({ page, afterId }: { page: PageDto; afterId: string | null }) =>
+      api<PageDto>('POST', `/pages/${page.id}/move`, { parentId: page.parentId, afterId }),
+    onMutate: async ({ page, afterId }) => {
+      await client.cancelQueries({ queryKey });
+      client.setQueryData<PageDto[]>(queryKey, (list) => {
+        const others = list?.filter((p) => p.id !== page.id);
+        const index = others && afterId ? others.findIndex((p) => p.id === afterId) + 1 : 0;
+        return others?.toSpliced(index, 0, page);
+      });
+    },
+    onSettled: () => client.invalidateQueries({ queryKey }),
+  });
+}
+
 /** Sahifa yaratadi va uni ochadi. */
 export function useCreatePage(workspaceId: string) {
   const client = useQueryClient();
   const router = useRouter();
-  const queryKey = listKey(workspaceId);
   return useMutation({
     mutationFn: (input: CreatePageInput) =>
       api<PageDto>('POST', `/workspaces/${workspaceId}/pages`, input),
     onSuccess: async (page) => {
-      await client.cancelQueries({ queryKey });
-      client.setQueryData<PageDto[]>(queryKey, (list) => list && [...list, page]);
-      void client.invalidateQueries({ queryKey });
+      await addCachedPage(client, page);
       router.push(pageHref(page));
     },
   });
@@ -107,7 +151,7 @@ export function useUpdatePage(page: PageDto) {
     scope: { id: `page-${page.id}` },
     mutationFn: (draft: UpdatePageInput) => patchPage(page.id, draft),
     onSuccess: async ({ title, icon, updatedAt }, draft) => {
-      await patchCached(client, page, { title, icon, updatedAt });
+      await patchCachedPage(client, page, { title, icon, updatedAt });
       settleDraft(page.id, draft);
       toast.dismiss(toastId);
     },

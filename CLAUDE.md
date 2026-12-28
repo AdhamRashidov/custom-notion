@@ -47,6 +47,17 @@ Buyruqlar va tuzilma: [README.md](README.md). Nima quriladi, nima yo'q: [docs/SC
   sahifa yopilganda `content-backup.ts` orqali brauzerda qoladi va keyingi ochilishda tiklanadi.
 - Blok turlari ro'yxati va tartibi bitta joyda: `editor/schema.ts` (`BLOCK_MENU`).
 
+## Database (Table)
+
+- Database ham, uning qatori ham oddiy sahifa: `pages.kind = 'database'`, qator `parent_id` orqali ulanadi. Sarlavha, ikonka,
+  tartib va trash sahifalar modelidan keladi; `modules/table` faqat ustunlar, ko'rinish va qiymatlarni saqlaydi.
+- Aylantirish bir tomonlama va server tasdig'idan keyin ko'rsatiladi (`useTurnIntoDatabase`): ungacha jadval so'rovi 404 oladi.
+- Qiymatni o'qish va turini almashtirish qoidalari `packages/shared/property-value.ts` da: API ham, "necha qiymat yo'qoladi"
+  savoli ham shundan foydalanadi. Qiymat doim `cellValue()` orqali o'qiladi: o'chirilgan variantlarni shu tashlaydi.
+- Filtr, saralash va qidiruv brauzerda, sof funksiyalarda: `features/database/query.ts` (testi yonida). Sanalar mahalliy matn.
+- Kataklar va ko'rinish `useDatabaseActions` orqali o'zgaradi: darhol ko'rinadi, serverga bitta navbatda boradi.
+- Menyudan maydon yoki oyna ochadigan ish `useAfterClose` orqali, aks holda yopilayotgan menyu fokusni tortib oladi.
+
 ## Web
 
 - Server holati TanStack Query'da, brauzer UI holati `lib/ui-store.ts` da.

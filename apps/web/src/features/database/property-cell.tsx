@@ -1,0 +1,182 @@
+'use client';
+
+import { hasOptions, isComputed, type Property, type PropertyValue } from '@nova/shared';
+import { ArrowUpRight, Check } from 'lucide-react';
+import { type ReactNode, type RefObject, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
+import { useDatabaseContext } from './database-context';
+import { DateEditor } from './date-editor';
+import { OptionPicker } from './option-picker';
+import { cellValue, type Row } from './rows';
+import { TextEditor } from './text-editor';
+import { linkOf, ValueDisplay } from './value-display';
+
+const CELL =
+  'hover:bg-accent/60 focus-visible:ring-ring flex min-h-9 w-full items-start px-2 py-2 text-left text-sm leading-5 outline-none focus-visible:ring-2 focus-visible:ring-inset';
+
+type CellProps = {
+  /** Nima tahrirlanayotgani (ekran o'quvchi uchun) */
+  label: string;
+  display: ReactNode;
+  editor: (close: () => void) => ReactNode;
+  editorClassName?: string;
+  defaultOpen?: boolean;
+};
+
+/**
+ * Bosilganda ustida tahrirlagich ochiladigan katak. Oyna faqat ochilganda yaratiladi: jadvalda
+ * yuzlab katak bor.
+ */
+export function EditableCell({
+  label,
+  display,
+  editor,
+  editorClassName,
+  defaultOpen = false,
+}: CellProps) {
+  const [open, setOpen] = useState(defaultOpen);
+  const cell = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button
+        ref={cell}
+        type="button"
+        data-cell
+        aria-label={label}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className={CELL}
+        onClick={() => setOpen(true)}
+      >
+        {display}
+      </button>
+      {open && (
+        <Popover open onOpenChange={setOpen}>
+          <PopoverAnchor virtualRef={cell as RefObject<HTMLButtonElement>} />
+          <PopoverContent
+            align="start"
+            sideOffset={-36}
+            className={cn('w-72 gap-0 rounded-md p-0', editorClassName)}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              cell.current?.focus();
+            }}
+          >
+            {editor(() => setOpen(false))}
+          </PopoverContent>
+        </Popover>
+      )}
+    </>
+  );
+}
+
+const TEXT_INPUT = {
+  text: 'text',
+  number: 'decimal',
+  url: 'url',
+  email: 'email',
+  phone: 'tel',
+} as const;
+
+function parseInput(property: Property, text: string): PropertyValue | null | undefined {
+  if (!text.trim()) return null;
+  if (property.type !== 'number') return text;
+  const number = Number(text.replace(/[\s,]/g, ''));
+  return Number.isFinite(number) ? number : undefined;
+}
+
+type Props = { property: Property; row: Row; wrap?: boolean };
+
+/** Jadvalda ham, ochilgan qatorning xususiyatlarida ham ishlatiladi. */
+export function PropertyCell({ property, row, wrap = false }: Props) {
+  const { actions } = useDatabaseContext();
+  const { page } = row;
+  const value = cellValue(property, row);
+  const label = `${property.name} of ${page.title || 'New page'}`;
+  const save = (next: PropertyValue | null) => actions.setValue(page, property.id, next);
+
+  if (property.type === 'checkbox')
+    return <CheckboxCell label={label} checked={value === true} onChange={save} />;
+
+  const display = <ValueDisplay property={property} value={value} wrap={wrap} />;
+  if (isComputed(property.type))
+    return <div className={cn(CELL, 'hover:bg-transparent')}>{display}</div>;
+
+  if (hasOptions(property.type) || property.type === 'date') {
+    return (
+      <EditableCell
+        label={label}
+        display={display}
+        editor={(close) =>
+          property.type === 'date' ? (
+            <DateEditor value={value} onChange={save} />
+          ) : (
+            <OptionPicker property={property} value={value} onChange={save} onClose={close} />
+          )
+        }
+      />
+    );
+  }
+
+  const href = linkOf(property, value);
+  return (
+    <div className="group/cell relative">
+      <EditableCell
+        label={label}
+        display={display}
+        editor={(close) => (
+          <TextEditor
+            label={label}
+            initial={value === undefined ? '' : String(value)}
+            maxLength={property.type === 'text' ? 2000 : 500}
+            inputMode={TEXT_INPUT[property.type as keyof typeof TEXT_INPUT]}
+            onClose={close}
+            onSave={(text) => {
+              const next = parseInput(property, text);
+              if (next === undefined) toast.error(`“${text}” is not a number`);
+              else save(next);
+            }}
+          />
+        )}
+      />
+      {href && (
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Open ${String(value)}`}
+          className="bg-background hover:bg-secondary absolute top-1.5 right-1.5 hidden rounded-sm border p-0.5 group-focus-within/cell:block group-hover/cell:block [@media(hover:none)]:block"
+        >
+          <ArrowUpRight className="size-4" />
+        </a>
+      )}
+    </div>
+  );
+}
+
+type CheckboxProps = { label: string; checked: boolean; onChange: (checked: boolean) => void };
+
+function CheckboxCell({ label, checked, onChange }: CheckboxProps) {
+  return (
+    <button
+      type="button"
+      data-cell
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      className={CELL}
+      onClick={() => onChange(!checked)}
+    >
+      <span
+        className={cn(
+          'mt-0.5 grid size-4 place-items-center rounded-[3px] border-[1.5px]',
+          checked ? 'bg-primary border-primary text-primary-foreground' : 'border-foreground/60',
+        )}
+      >
+        {checked && <Check className="size-3" strokeWidth={3} />}
+      </span>
+    </button>
+  );
+}

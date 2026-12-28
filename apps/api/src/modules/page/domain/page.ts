@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import type { PageKind } from '@nova/shared';
 import { RuleViolationError } from '../../../shared/domain/domain-error.js';
 
 export type PageState = {
   id: string;
   workspaceId: string;
   parentId: string | null;
+  kind: PageKind;
   title: string;
   icon: string | null;
   position: string;
@@ -17,7 +19,7 @@ export type PageState = {
 
 type NewPage = Pick<
   PageState,
-  'workspaceId' | 'parentId' | 'title' | 'icon' | 'position' | 'createdBy'
+  'workspaceId' | 'parentId' | 'kind' | 'title' | 'icon' | 'position' | 'createdBy'
 >;
 
 export const pageInTrashError = () =>

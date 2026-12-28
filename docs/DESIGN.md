@@ -87,6 +87,9 @@ Haqiqiy Notion'dan (app.notion.com, 1280px oyna) 2026-12-28 da o'lchangan. Qaysi
 - **Qator ham sahifa:** ustiga borilganda OPEN tugmasi; o'ng yarmida sahifa ochiladi (sarlavha, xususiyatlar, muharrir).
   Qator belgilansa ustida ommaviy tahrirlash paneli chiqadi.
 
+**Bizda hali yo'q:** Person, Files, Formula, Button, ID, Place turlari; Remind va muddat bildirishnomasi; Calculate, Freeze,
+Duplicate; qatorlarni ommaviy belgilash; Board va boshqa ko'rinishlar. Sana shu sabab hech qachon qizarmaydi.
+
 ## Hali tekshirilmagan
 
 Saralash oynasi, boshqa turlar filtri, ustun kengligini o'zgartirish, sudrab ko'chirish, ⌘Z, nusxalash-qo'yish,

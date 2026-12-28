@@ -5,19 +5,27 @@ import {
   SuggestionMenuController,
   useBlockNoteEditor,
 } from '@blocknote/react';
-import { FileText } from 'lucide-react';
-import { BLOCK_MENU, PAGE_ITEM } from './schema';
+import { FileText, Table2 } from 'lucide-react';
+import type { PageKind } from '@nova/shared';
+import { BLOCK_MENU, DATABASE_ITEM, PAGE_ITEM } from './schema';
 
-/** "/" menyusi. "Page" shu sahifa ichida yangi sahifa ochadi. */
-export function SlashMenu({ onCreatePage }: { onCreatePage: () => void }) {
+/** "/" menyusi. "Page" va "Database" shu sahifa ichida yangisini ochadi. */
+export function SlashMenu({ onCreatePage }: { onCreatePage: (kind: PageKind) => void }) {
   const editor = useBlockNoteEditor();
   const getItems = async (query: string) => {
-    const page: DefaultReactSuggestionItem = {
-      title: PAGE_ITEM,
-      icon: <FileText size={18} />,
-      onItemClick: onCreatePage,
-    };
-    const items = [page, ...getDefaultReactSlashMenuItems(editor)];
+    const pages: DefaultReactSuggestionItem[] = [
+      {
+        title: PAGE_ITEM,
+        icon: <FileText size={18} />,
+        onItemClick: () => onCreatePage('page'),
+      },
+      {
+        title: DATABASE_ITEM,
+        icon: <Table2 size={18} />,
+        onItemClick: () => onCreatePage('database'),
+      },
+    ];
+    const items = [...pages, ...getDefaultReactSlashMenuItems(editor)];
     const ordered = BLOCK_MENU.flatMap(([title, badge]) =>
       items
         .filter((item) => item.title === title)

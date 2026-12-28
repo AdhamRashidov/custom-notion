@@ -62,7 +62,7 @@ export function SearchDialog({ pages, open, onOpenChange }: Props) {
                     router.push(pageHref(page));
                   }}
                 >
-                  <PageIcon icon={page.icon} />
+                  <PageIcon page={page} />
                   <span className="truncate">{pageTitle(page)}</span>
                   <span className="text-muted-foreground truncate text-xs">
                     {ancestorsOf(pages, page).map(pageTitle).join(' / ')}

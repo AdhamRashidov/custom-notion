@@ -2,6 +2,7 @@
 
 import { PAGE_TITLE_MAX, type PageDto } from '@nova/shared';
 import { useRef } from 'react';
+import { pageTitle, untitled } from './page-tree';
 import { useUpdatePage } from './use-pages';
 
 const SAVE_DELAY_MS = 500;
@@ -19,7 +20,7 @@ function toSingleLine(input: HTMLTextAreaElement): string {
 }
 
 /** Sidebar yozish bilan bir vaqtda yangilanadi, serverga esa to'xtagandan keyin saqlanadi. */
-export function PageTitle({ page, onEnter }: { page: PageDto; onEnter: () => void }) {
+export function PageTitle({ page, onEnter }: { page: PageDto; onEnter?: () => void }) {
   const { edit, save } = useUpdatePage(page);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -39,7 +40,7 @@ export function PageTitle({ page, onEnter }: { page: PageDto; onEnter: () => voi
     <h1 className="grid grid-cols-1">
       {/* Ko'rinmas nusxa textarea balandligini matnga moslab turadi */}
       <span aria-hidden className={`${TEXT} invisible`}>
-        {page.title || 'New page'}{' '}
+        {pageTitle(page)}{' '}
       </span>
       <textarea
         aria-label="Page title"
@@ -47,13 +48,13 @@ export function PageTitle({ page, onEnter }: { page: PageDto; onEnter: () => voi
         maxLength={PAGE_TITLE_MAX}
         autoFocus={!page.title}
         value={page.title}
-        placeholder="New page"
+        placeholder={untitled(page)}
         className={`${TEXT} placeholder:text-foreground/15 resize-none overflow-hidden bg-transparent outline-none`}
         onChange={(e) => change(toSingleLine(e.currentTarget))}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            onEnter();
+            onEnter?.();
           }
         }}
         onBlur={flush}

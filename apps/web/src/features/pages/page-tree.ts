@@ -1,10 +1,16 @@
 import type { PageDto } from '@nova/shared';
 
-export const pageTitle = (page: Pick<PageDto, 'title'>) => page.title || 'New page';
+export const untitled = ({ kind }: Pick<PageDto, 'kind'>) =>
+  kind === 'database' ? 'New database' : 'New page';
+export const pageTitle = (page: Pick<PageDto, 'title' | 'kind'>) => page.title || untitled(page);
 
 export function childrenOf(pages: PageDto[], parentId: string | null): PageDto[] {
   return pages.filter((p) => p.parentId === parentId);
 }
+
+/** Sahifa jadval qatori bo'lsa, o'sha database. */
+export const databaseOf = (pages: PageDto[], page: PageDto): PageDto | undefined =>
+  pages.find((p) => p.id === page.parentId && p.kind === 'database');
 
 /** Ildizdan otagacha bo'lgan yo'l (sahifaning o'zi kirmaydi). */
 export function ancestorsOf(pages: PageDto[], page: PageDto): PageDto[] {

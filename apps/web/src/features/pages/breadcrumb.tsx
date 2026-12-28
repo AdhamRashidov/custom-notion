@@ -37,7 +37,7 @@ export function Breadcrumb({ page, pages }: { page: PageDto; pages: PageDto[] })
             aria-current={p.id === page.id ? 'page' : undefined}
             className="hover:bg-accent flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1"
           >
-            <PageIcon icon={p.icon} />
+            <PageIcon page={p} />
             <span className="truncate">{pageTitle(p)}</span>
           </Link>
         </Fragment>
@@ -58,7 +58,7 @@ function HiddenPages({ pages }: { pages: PageDto[] }) {
         {pages.map((p) => (
           <DropdownMenuItem key={p.id} asChild>
             <Link href={pageHref(p)}>
-              <PageIcon icon={p.icon} />
+              <PageIcon page={p} />
               <span className="truncate">{pageTitle(p)}</span>
             </Link>
           </DropdownMenuItem>

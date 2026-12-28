@@ -1,7 +1,7 @@
 'use client';
 
 import type { PageDto } from '@nova/shared';
-import { Plus, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import { type ComponentProps, useEffect, useState } from 'react';
 import { ErrorState } from '@/components/error-state';
@@ -41,11 +41,7 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
           {!pages && !error && <SidebarSkeleton />}
           {pages && (
             <>
-              <ul className="space-y-px">
-                {childrenOf(pages, null).map((page) => (
-                  <PageRow key={page.id} page={page} pages={pages} depth={0} />
-                ))}
-              </ul>
+              <PageList pages={pages} />
               <SidebarItem onClick={addPage}>
                 <Plus /> New page
               </SidebarItem>
@@ -61,6 +57,32 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
           <WorkspaceMenu workspaceId={workspaceId} />
         </div>
       </SidebarFrame>
+    </>
+  );
+}
+
+const VISIBLE_ROOTS = 10;
+
+/** Uzun ro'yxat qisqartiriladi; ochiq sahifa turgan shox doim ko'rinadi. */
+function PageList({ pages }: { pages: PageDto[] }) {
+  const { pageId } = useParams<{ pageId?: string }>();
+  const [showAll, setShowAll] = useState(false);
+  const roots = childrenOf(pages, null);
+  const open = pages.find((p) => p.id === pageId);
+  const openRootId = open && (ancestorsOf(pages, open)[0] ?? open).id;
+  const visible = roots.filter((p, i) => showAll || i < VISIBLE_ROOTS || p.id === openRootId);
+  return (
+    <>
+      <ul className="space-y-px">
+        {visible.map((page) => (
+          <PageRow key={page.id} page={page} pages={pages} depth={0} />
+        ))}
+      </ul>
+      {roots.length > VISIBLE_ROOTS && (
+        <SidebarItem onClick={() => setShowAll(!showAll)}>
+          <MoreHorizontal /> {showAll ? 'Show less' : 'View all'}
+        </SidebarItem>
+      )}
     </>
   );
 }
