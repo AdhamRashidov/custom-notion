@@ -16,17 +16,14 @@ afterAll(async () => {
 });
 
 describe('pages', () => {
-  it("yaratadi, tahrirlaydi va sevimlilarga qo'shadi", async () => {
+  it('yaratadi va tahrirlaydi', async () => {
     const u = await signUp(app);
     const page = await u.createPage('A');
     await u.call('patch', `/pages/${page.id}`, { icon: '🚀' });
     await u.call('patch', `/pages/${page.id}`, { title: 'B' });
-    await u.call('put', `/pages/${page.id}/favorite`);
-    await u.call('put', `/pages/${page.id}/favorite`);
     expect(await u.call<PageDto>('get', `/pages/${page.id}`)).toMatchObject({
       title: 'B',
       icon: '🚀',
-      isFavorite: true,
     });
     await u.call('patch', `/pages/${page.id}`, {}, 422);
   });
@@ -103,7 +100,6 @@ describe('pages', () => {
     await stranger.call('patch', `/pages/${page.id}`, { title: 'x' }, 404);
     await stranger.call('post', `/pages/${page.id}/trash`, {}, 404);
     await stranger.call('delete', `/pages/${page.id}`, undefined, 404);
-    await stranger.call('put', `/pages/${page.id}/favorite`, {}, 404);
     await stranger.call('get', `${ws}/pages`, undefined, 404);
     await stranger.call('get', `${ws}/trash`, undefined, 404);
     await stranger.call('post', `${ws}/pages`, { title: 'x' }, 404);

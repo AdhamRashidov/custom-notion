@@ -36,7 +36,6 @@ export type PageDto = {
   icon: string | null;
   /** Fractional index: qo'shnilar shu qator bo'yicha (bayt tartibida) saralanadi */
   position: string;
-  isFavorite: boolean;
   trashedAt: string | null;
   /** Qaysi sahifa bilan birga trash'ga tushgan; faqat o'sha sahifa tiklanadi yoki o'chiriladi */
   trashedRootId: string | null;

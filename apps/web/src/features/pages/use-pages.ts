@@ -135,17 +135,6 @@ export function useSaveOnExit() {
   }, []);
 }
 
-export function useToggleFavorite() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (page: PageDto) =>
-      api<PageDto>(page.isFavorite ? 'DELETE' : 'PUT', `/pages/${page.id}/favorite`),
-    onMutate: (page) => patchCached(client, page, { isFavorite: !page.isFavorite }),
-    onError: (_error, page) => patchCached(client, page, { isFavorite: page.isFavorite }),
-    onSettled: (_data, _error, page) => void refreshPage(client, page),
-  });
-}
-
 /**
  * Butun daraxtga ta'sir qiladigan amallar: ro'yxatlar serverdan qayta olinadi. `onDone` hook
  * darajasida, chunki amalni boshlagan komponent javob kelguncha yo'qolishi mumkin.

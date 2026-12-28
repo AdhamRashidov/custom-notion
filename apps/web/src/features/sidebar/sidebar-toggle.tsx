@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { PanelLeft } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { useUiStore } from '@/lib/ui-store';
@@ -22,7 +22,7 @@ export function CloseSidebarButton() {
       aria-label="Close sidebar"
       onClick={toggleSidebar}
     >
-      <ChevronsLeft />
+      <PanelLeft />
     </Button>
   );
 }
@@ -39,7 +39,7 @@ export function OpenSidebarButton({ className }: { className?: string }) {
       className={className}
       onClick={toggleSidebar}
     >
-      <ChevronsRight />
+      <PanelLeft />
     </Button>
   );
 }

@@ -34,7 +34,7 @@ Buyruqlar va tuzilma: [README.md](README.md). Nima quriladi, nima yo'q: [docs/SC
 
 - Daraxt `parent_id` + `position` (fractional index, `COLLATE "C"`). Qo'shnilar faqat kalit 200 belgidan oshganda qayta raqamlanadi.
 - Daraxtni o'zgartiruvchi har bir amal `lockTree` ostida bajariladi, aks holda sikl yoki takror kalit paydo bo'ladi.
-  Sarlavha, ikonka va sevimlilar daraxtga tegmaydi: ular qulfsiz yoziladi.
+  Sarlavha va ikonka daraxtga tegmaydi: ular qulfsiz yoziladi.
 - Trash butun daraxtga `trashed_root_id` qo'yadi; ro'yxatda faqat ildiz ko'rinadi va faqat u tiklanadi/o'chiriladi.
   Ildiz butunlay o'chirilganda ostidagi alohida o'chirilgan sahifalar Trash'da mustaqil qoladi.
 

@@ -44,7 +44,7 @@ export function PageView({ workspaceId, pageId }: { workspaceId: string; pageId:
       <PageTopbar page={page} pages={pages} />
       {page.trashedAt && <TrashBanner page={page} />}
       <div className="flex-1 overflow-y-auto">
-        <article className="mx-auto w-full max-w-[900px] px-6 pt-20 pb-[30vh] sm:px-24">
+        <article className="mx-auto w-full max-w-4xl px-6 pt-20 pb-[30vh] sm:px-24">
           {page.trashedAt ? (
             <>
               {page.icon && <p className="mb-2 text-[70px] leading-none">{page.icon}</p>}
@@ -104,7 +104,7 @@ function PageHeader({ page }: { page: PageDto }) {
 
 export function PageSkeleton() {
   return (
-    <div aria-busy className="mx-auto w-full max-w-[900px] space-y-4 px-6 pt-32 sm:px-24">
+    <div aria-busy className="mx-auto w-full max-w-4xl space-y-4 px-6 pt-32 sm:px-24">
       <Skeleton className="h-11 w-2/3" />
       <Skeleton className="h-4 w-full" />
       <Skeleton className="h-4 w-5/6" />

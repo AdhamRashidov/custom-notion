@@ -8,7 +8,6 @@ import {
   Param,
   Patch,
   Post,
-  Put,
 } from '@nestjs/common';
 import {
   type CreatePageCommand,
@@ -85,15 +84,5 @@ export class PageController {
   @Delete('pages/:id')
   remove(@Param('id', IdPipe) id: string, @CurrentUser() user: UserDto) {
     return this.pages.remove(id, user.id);
-  }
-
-  @Put('pages/:id/favorite')
-  favorite(@Param('id', IdPipe) id: string, @CurrentUser() user: UserDto) {
-    return this.pages.setFavorite(id, true, user.id);
-  }
-
-  @Delete('pages/:id/favorite')
-  unfavorite(@Param('id', IdPipe) id: string, @CurrentUser() user: UserDto) {
-    return this.pages.setFavorite(id, false, user.id);
   }
 }

@@ -138,19 +138,3 @@ export const pages = pgTable(
     index('pages_trashed_root_idx').on(t.trashedRootId).where(isNotNull(t.trashedRootId)),
   ],
 );
-
-export const pageFavorites = pgTable(
-  'page_favorites',
-  {
-    userId: uuid('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    pageId: uuid('page_id')
-      .notNull()
-      .references(() => pages.id, { onDelete: 'cascade' }),
-  },
-  (t) => [
-    primaryKey({ columns: [t.userId, t.pageId] }),
-    index('page_favorites_page_idx').on(t.pageId),
-  ],
-);

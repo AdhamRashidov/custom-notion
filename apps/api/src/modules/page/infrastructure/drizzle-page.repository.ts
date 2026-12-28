@@ -1,16 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { UpdatePageInput } from '@nova/shared';
-import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { Database } from '../../../shared/infrastructure/database/database.js';
-import {
-  pageFavorites,
-  pages,
-  workspaces,
-} from '../../../shared/infrastructure/database/schema.js';
+import { pages, workspaces } from '../../../shared/infrastructure/database/schema.js';
 import type { Sibling } from '../domain/ordering.js';
 import { Page } from '../domain/page.js';
-import { PageRepository, type PageView } from '../domain/page.repository.js';
+import { PageRepository } from '../domain/page.repository.js';
 
 @Injectable()
 export class DrizzlePageRepository extends PageRepository {
@@ -31,17 +27,13 @@ export class DrizzlePageRepository extends PageRepository {
     return row ? Page.restoreFrom(row) : null;
   }
 
-  async listActive(workspaceId: string, userId: string): Promise<PageView[]> {
+  async listActive(workspaceId: string): Promise<Page[]> {
     const rows = await this.db.client
-      .select({ page: getTableColumns(pages), favorite: pageFavorites.pageId })
+      .select()
       .from(pages)
-      .leftJoin(
-        pageFavorites,
-        and(eq(pageFavorites.pageId, pages.id), eq(pageFavorites.userId, userId)),
-      )
       .where(and(eq(pages.workspaceId, workspaceId), isNull(pages.trashedAt)))
       .orderBy(asc(pages.position), asc(pages.id));
-    return rows.map((r) => ({ page: Page.restoreFrom(r.page), isFavorite: r.favorite !== null }));
+    return rows.map((row) => Page.restoreFrom(row));
   }
 
   async listTrashRoots(workspaceId: string): Promise<Page[]> {
@@ -141,23 +133,5 @@ export class DrizzlePageRepository extends PageRepository {
 
   async remove(id: string): Promise<void> {
     await this.db.client.delete(pages).where(eq(pages.id, id));
-  }
-
-  async isFavorite(pageId: string, userId: string): Promise<boolean> {
-    const rows = await this.db.client
-      .select({ pageId: pageFavorites.pageId })
-      .from(pageFavorites)
-      .where(and(eq(pageFavorites.pageId, pageId), eq(pageFavorites.userId, userId)));
-    return rows.length > 0;
-  }
-
-  async setFavorite(pageId: string, userId: string, favorite: boolean): Promise<void> {
-    if (favorite) {
-      await this.db.client.insert(pageFavorites).values({ pageId, userId }).onConflictDoNothing();
-      return;
-    }
-    await this.db.client
-      .delete(pageFavorites)
-      .where(and(eq(pageFavorites.pageId, pageId), eq(pageFavorites.userId, userId)));
   }
 }

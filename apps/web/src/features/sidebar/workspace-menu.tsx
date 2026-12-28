@@ -45,7 +45,7 @@ export function WorkspaceMenu({ workspaceId }: { workspaceId: string }) {
       <DropdownMenu>
         <DropdownMenuTrigger
           ref={trigger}
-          className="hover:bg-accent text-foreground flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-sm font-semibold"
+          className="hover:bg-accent flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm font-medium"
         >
           <Initial name={current?.name ?? ' '} />
           <span className="truncate">{current?.name}</span>

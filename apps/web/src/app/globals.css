@@ -4,55 +4,55 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Notion'ning yorug' va qorong'i palitrasi, shadcn tokenlari orqali. Matn kontrasti kamida 4.5:1 */
+/* Notion'ning yorug' va qorong'i palitrasi, shadcn tokenlari orqali. Qiymatlar o'lchangan: docs/DESIGN.md */
 :root {
   --radius: 0.375rem;
   --background: #ffffff;
-  --foreground: #37352f;
+  --foreground: #2c2c2b;
   --card: #ffffff;
-  --card-foreground: #37352f;
+  --card-foreground: #2c2c2b;
   --popover: #ffffff;
-  --popover-foreground: #37352f;
-  --primary: #1f76cc;
-  --primary-foreground: #ffffff;
+  --popover-foreground: #2c2c2b;
+  --primary: #2783de;
+  --primary-foreground: #f3f9fd;
   --secondary: #f1f1ef;
-  --secondary-foreground: #37352f;
+  --secondary-foreground: #2c2c2b;
   --muted: #f1f1ef;
-  --muted-foreground: #696864;
-  --accent: rgb(55 53 47 / 0.06);
-  --accent-foreground: #37352f;
+  --muted-foreground: #7d7a75;
+  --accent: rgb(33 27 23 / 0.05);
+  --accent-foreground: #2c2c2b;
   --destructive: #bd302a;
   --destructive-foreground: #ffffff;
-  --favorite: #c77700;
   --link: #1f76cc;
   --border: rgb(55 53 47 / 0.12);
   --input: rgb(55 53 47 / 0.18);
   --ring: #2383e2;
-  --sidebar: #f8f8f7;
-  --sidebar-foreground: #5f5e5b;
+  --sidebar: #f9f8f7;
+  --sidebar-foreground: #5f5e59;
+  --sidebar-border: #f0efed;
 }
 
 .dark {
   --background: #191919;
-  --foreground: rgb(255 255 255 / 0.84);
+  --foreground: #f0efed;
   --card: #202020;
-  --card-foreground: rgb(255 255 255 / 0.84);
+  --card-foreground: #f0efed;
   --popover: #252525;
-  --popover-foreground: rgb(255 255 255 / 0.84);
+  --popover-foreground: #f0efed;
   --secondary: #2f2f2f;
-  --secondary-foreground: rgb(255 255 255 / 0.84);
+  --secondary-foreground: #f0efed;
   --muted: #2f2f2f;
-  --muted-foreground: #a6a6a6;
-  --accent: rgb(255 255 255 / 0.06);
-  --accent-foreground: rgb(255 255 255 / 0.84);
+  --muted-foreground: #ada9a3;
+  --accent: rgb(255 255 255 / 0.055);
+  --accent-foreground: #f0efed;
   --destructive: #f07f7f;
   --destructive-foreground: #191919;
-  --favorite: #f5a524;
   --link: #5aa2e8;
   --border: rgb(255 255 255 / 0.1);
   --input: rgb(255 255 255 / 0.15);
   --sidebar: #202020;
-  --sidebar-foreground: #a6a6a6;
+  --sidebar-foreground: #bcbab6;
+  --sidebar-border: #2c2c2b;
 }
 
 @theme inline {
@@ -78,13 +78,13 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
-  --color-favorite: var(--favorite);
   --color-link: var(--link);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
 }
 
 @layer base {

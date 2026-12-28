@@ -1,24 +1,22 @@
 'use client';
 
 import type { PageDto } from '@nova/shared';
-import { Link2, Pencil, Star, StarOff, Trash2 } from 'lucide-react';
+import { Link2, Pencil, Trash2 } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';
 import { toast } from 'sonner';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { pageHref } from '@/lib/routes';
-import { useToggleFavorite, useTrashPage } from './use-pages';
+import { useTrashPage } from './use-pages';
 
 type Props = { page: PageDto; onRename?: () => void; children: ReactNode };
 
 /** Sidebar qatori va yuqori panel uchun umumiy "•••" menyusi. */
 export function PageActions({ page, onRename, children }: Props) {
-  const favorite = useToggleFavorite();
   const trash = useTrashPage();
   const renameChosen = useRef(false);
 
@@ -45,11 +43,6 @@ export function PageActions({ page, onRename, children }: Props) {
           onRename?.();
         }}
       >
-        <DropdownMenuItem onSelect={() => favorite.mutate(page)}>
-          {page.isFavorite ? <StarOff /> : <Star />}
-          {page.isFavorite ? 'Remove from Favorites' : 'Add to Favorites'}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void copyLink()}>
           <Link2 /> Copy link
         </DropdownMenuItem>

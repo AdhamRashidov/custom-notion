@@ -18,17 +18,13 @@ const MAX_INDENT = 6; // chuqurroq qatorlarda ham sarlavhaga joy qolsin
 const iconButton =
   'hover:bg-accent grid size-5 shrink-0 place-items-center rounded-sm [&_svg]:size-4 [@media(hover:none)]:size-7';
 
-/** `section` bitta sahifaning Favorites va Private'dagi ochiq holatini alohida saqlaydi. */
-type Props = { page: PageDto; pages: PageDto[]; depth: number; section: string };
+type Props = { page: PageDto; pages: PageDto[]; depth: number };
 
-export const expandedKey = (section: string, pageId: string) => `${section}:${pageId}`;
-
-export function PageRow({ page, pages, depth, section }: Props) {
+export function PageRow({ page, pages, depth }: Props) {
   const { pageId } = useParams<{ pageId?: string }>();
   const [renaming, setRenaming] = useState(false);
   const row = useRef<HTMLDivElement>(null);
-  const key = expandedKey(section, page.id);
-  const open = useUiStore((s) => s.expanded[key] ?? false);
+  const open = useUiStore((s) => s.expanded[page.id] ?? false);
   const setExpanded = useUiStore((s) => s.setExpanded);
   const create = useCreatePage(page.workspaceId);
   const children = childrenOf(pages, page.id);
@@ -45,16 +41,16 @@ export function PageRow({ page, pages, depth, section }: Props) {
       <div
         ref={row}
         className={cn(
-          'group/row hover:bg-accent flex h-[30px] items-center gap-1.5 rounded-md pr-1 text-sm font-medium',
+          'group/row hover:bg-accent flex h-[30px] items-center gap-2 rounded-md pr-1 text-sm font-medium',
           active && 'bg-accent text-foreground',
         )}
-        style={{ paddingLeft: 8 + indent }}
+        style={{ paddingLeft: 10 + indent }}
       >
         <button
           aria-label={`${open ? 'Collapse' : 'Expand'} ${title}`}
           aria-expanded={open}
           className="group/toggle hover:bg-accent flex h-5 min-w-5 shrink-0 items-center justify-center rounded-sm [@media(hover:none)]:h-7"
-          onClick={() => setExpanded(key, !open)}
+          onClick={() => setExpanded(page.id, !open)}
         >
           <ChevronRight
             className={cn(
@@ -88,7 +84,7 @@ export function PageRow({ page, pages, depth, section }: Props) {
             className={iconButton}
             disabled={create.isPending}
             onClick={() =>
-              create.mutate({ parentId: page.id }, { onSuccess: () => setExpanded(key, true) })
+              create.mutate({ parentId: page.id }, { onSuccess: () => setExpanded(page.id, true) })
             }
           >
             <Plus />
@@ -96,18 +92,12 @@ export function PageRow({ page, pages, depth, section }: Props) {
         </span>
       </div>
       {open && (
-        <ul>
+        <ul className="mt-px space-y-px">
           {children.map((child) => (
-            <PageRow
-              key={child.id}
-              page={child}
-              pages={pages}
-              depth={depth + 1}
-              section={section}
-            />
+            <PageRow key={child.id} page={child} pages={pages} depth={depth + 1} />
           ))}
           {children.length === 0 && (
-            <li className="text-muted-foreground py-1 text-sm" style={{ paddingLeft: 34 + indent }}>
+            <li className="text-muted-foreground py-1 text-sm" style={{ paddingLeft: 38 + indent }}>
               No pages inside
             </li>
           )}

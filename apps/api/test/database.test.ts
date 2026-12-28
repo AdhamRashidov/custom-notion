@@ -56,17 +56,14 @@ describe('baza', () => {
     },
   );
 
-  it('sarlavha tahriri va sevimlilar daraxt qulfini kutmaydi', async () => {
+  it('sarlavha tahriri daraxt qulfini kutmaydi', async () => {
     const u = await signUp(app);
     const page = await u.createPage('A');
     const release = await holdLock(u.workspace.id);
-    const writes = Promise.all([
-      u.call('patch', `/pages/${page.id}`, { title: 'B' }, 200),
-      u.call('put', `/pages/${page.id}/favorite`, {}, 200),
-    ]).then(() => 'ok');
-    const result = await Promise.race([writes, sleep(3000, 'blocked')]);
+    const write = u.call('patch', `/pages/${page.id}`, { title: 'B' }, 200).then(() => 'ok');
+    const result = await Promise.race([write, sleep(3000, 'blocked')]);
     await release();
-    await writes;
+    await write;
     expect(result).toBe('ok');
   });
 

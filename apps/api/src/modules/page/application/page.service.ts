@@ -7,7 +7,7 @@ import { type Sibling, type Slot, slotAfter, slotAtEnd } from '../domain/orderin
 import { Page, pageInTrashError } from '../domain/page.js';
 import { PageRepository } from '../domain/page.repository.js';
 
-function toDto(page: Page, isFavorite: boolean): PageDto {
+function toDto(page: Page): PageDto {
   const s = page.snapshot;
   return {
     id: s.id,
@@ -16,7 +16,6 @@ function toDto(page: Page, isFavorite: boolean): PageDto {
     title: s.title,
     icon: s.icon,
     position: s.position,
-    isFavorite,
     trashedAt: s.trashedAt?.toISOString() ?? null,
     trashedRootId: s.trashedRootId,
     createdAt: s.createdAt.toISOString(),
@@ -34,17 +33,16 @@ export class PageService {
 
   async list(workspaceId: string, userId: string): Promise<PageDto[]> {
     await this.workspaces.requireMember(workspaceId, userId);
-    const views = await this.pages.listActive(workspaceId, userId);
-    return views.map(({ page, isFavorite }) => toDto(page, isFavorite));
+    return (await this.pages.listActive(workspaceId)).map(toDto);
   }
 
   async listTrash(workspaceId: string, userId: string): Promise<PageDto[]> {
     await this.workspaces.requireMember(workspaceId, userId);
-    return (await this.pages.listTrashRoots(workspaceId)).map((page) => toDto(page, false));
+    return (await this.pages.listTrashRoots(workspaceId)).map(toDto);
   }
 
   async get(id: string, userId: string): Promise<PageDto> {
-    return this.view(await this.load(id, userId), userId);
+    return toDto(await this.load(id, userId));
   }
 
   async create(workspaceId: string, input: CreatePageCommand, userId: string): Promise<PageDto> {
@@ -59,7 +57,7 @@ export class PageService {
         createdBy: userId,
       });
       await this.pages.add(page);
-      return toDto(page, false);
+      return toDto(page);
     });
   }
 
@@ -68,7 +66,7 @@ export class PageService {
     await this.load(id, userId);
     const page = await this.pages.edit(id, input);
     if (!page) throw pageInTrashError();
-    return this.view(page, userId);
+    return toDto(page);
   }
 
   move(id: string, { parentId, afterId }: MovePageInput, userId: string): Promise<PageDto> {
@@ -119,13 +117,6 @@ export class PageService {
     });
   }
 
-  async setFavorite(id: string, favorite: boolean, userId: string): Promise<PageDto> {
-    const page = await this.load(id, userId);
-    page.assertActive();
-    await this.pages.setFavorite(id, userId, favorite);
-    return toDto(page, favorite);
-  }
-
   private change(
     id: string,
     userId: string,
@@ -133,7 +124,7 @@ export class PageService {
   ): Promise<PageDto> {
     return this.withTreeLock(id, userId, async (page) => {
       await apply(page);
-      return this.view(await this.reload(id), userId);
+      return toDto(await this.reload(id));
     });
   }
 
@@ -180,10 +171,6 @@ export class PageService {
     const page = await this.pages.find(id);
     if (!page) throw new NotFoundError('Page not found');
     return page;
-  }
-
-  private async view(page: Page, userId: string): Promise<PageDto> {
-    return toDto(page, await this.pages.isFavorite(page.snapshot.id, userId));
   }
 
   private async assertParent(parentId: string | null, workspaceId: string): Promise<void> {

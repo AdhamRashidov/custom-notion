@@ -6,7 +6,8 @@ import { useUiStore } from '@/lib/ui-store';
 import { toggleSidebar } from './sidebar-toggle';
 import { useIsMobile } from './use-is-mobile';
 
-const PANEL = 'bg-sidebar text-sidebar-foreground flex h-full flex-col gap-3 border-r p-2';
+const PANEL =
+  'bg-sidebar text-sidebar-foreground border-sidebar-border flex h-full flex-col gap-2 border-r p-2';
 
 /** Keng ekranda kontent yonidagi ustun, telefonda esa kontent ustida ochiladigan panel. */
 export function SidebarFrame({ children }: { children: ReactNode }) {
@@ -15,7 +16,7 @@ export function SidebarFrame({ children }: { children: ReactNode }) {
   if (!isMobile)
     return (
       sidebarOpen && (
-        <aside aria-label="Sidebar" className={`${PANEL} w-60 shrink-0 max-sm:hidden`}>
+        <aside aria-label="Sidebar" className={`${PANEL} w-[270px] shrink-0 max-sm:hidden`}>
           {children}
         </aside>
       )

@@ -1,24 +1,22 @@
 'use client';
 
 import type { PageDto } from '@nova/shared';
-import { Plus, Search, SquarePen, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useParams } from 'next/navigation';
-import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
+import { type ComponentProps, useEffect, useState } from 'react';
 import { ErrorState } from '@/components/error-state';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ancestorsOf, childrenOf } from '@/features/pages/page-tree';
 import { useCreatePage, usePages } from '@/features/pages/use-pages';
 import { useHotkey } from '@/hooks/use-hotkey';
+import { useHydrated } from '@/hooks/use-hydrated';
 import { useUiStore } from '@/lib/ui-store';
-import { expandedKey, PageRow } from './page-row';
+import { PageRow } from './page-row';
 import { SearchDialog } from './search-dialog';
 import { SidebarFrame } from './sidebar-frame';
 import { CloseSidebarButton, toggleSidebar } from './sidebar-toggle';
 import { TrashPopover } from './trash-popover';
 import { WorkspaceMenu } from './workspace-menu';
-
-const PRIVATE = 'Private';
 
 export function Sidebar({ workspaceId }: { workspaceId: string }) {
   const [searching, setSearching] = useState(false);
@@ -31,34 +29,27 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
   const addPage = () => {
     if (!create.isPending) create.mutate({});
   };
-  const favorites = pages?.filter((p) => p.isFavorite) ?? [];
 
   return (
     <>
       <SearchDialog pages={pages ?? []} open={searching} onOpenChange={setSearching} />
       <SidebarFrame>
-        <div className="flex items-center gap-0.5">
-          <WorkspaceMenu workspaceId={workspaceId} />
-          <CloseSidebarButton />
-          <Button variant="ghost" size="icon" aria-label="Create a new page" onClick={addPage}>
-            <SquarePen />
-          </Button>
-        </div>
-        <SidebarItem onClick={() => setSearching(true)}>
-          <Search /> Search
-        </SidebarItem>
-        <div className="flex-1 space-y-4 overflow-y-auto">
-          {pages && favorites.length > 0 && (
-            <Section title="Favorites" roots={favorites} pages={pages} />
-          )}
+        <CloseSidebarButton />
+        <SearchButton onClick={() => setSearching(true)} />
+        <div className="flex-1 overflow-y-auto">
           {!pages && error && <ErrorState error={error} onRetry={() => void refetch()} />}
           {!pages && !error && <SidebarSkeleton />}
           {pages && (
-            <Section title={PRIVATE} roots={childrenOf(pages, null)} pages={pages}>
+            <>
+              <ul className="space-y-px">
+                {childrenOf(pages, null).map((page) => (
+                  <PageRow key={page.id} page={page} pages={pages} depth={0} />
+                ))}
+              </ul>
               <SidebarItem onClick={addPage}>
-                <Plus /> Add new
+                <Plus /> New page
               </SidebarItem>
-            </Section>
+            </>
           )}
         </div>
         <TrashPopover workspaceId={workspaceId}>
@@ -66,6 +57,9 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
             <Trash2 /> Trash
           </SidebarItem>
         </TrashPopover>
+        <div className="border-sidebar-border -mx-2 border-t px-2 pt-2">
+          <WorkspaceMenu workspaceId={workspaceId} />
+        </div>
       </SidebarFrame>
     </>
   );
@@ -79,32 +73,29 @@ function useRevealOpenPage(pages: PageDto[] = []) {
   const ancestorIds = page ? ancestorsOf(pages, page).map((p) => p.id) : [];
   const path = ancestorIds.join();
   useEffect(() => {
-    if (path) path.split(',').forEach((id) => setExpanded(expandedKey(PRIVATE, id), true));
+    if (path) path.split(',').forEach((id) => setExpanded(id, true));
   }, [pageId, path, setExpanded]);
 }
 
 function SidebarItem(props: ComponentProps<'button'>) {
   return (
     <button
-      className="hover:bg-accent flex h-[30px] w-full items-center gap-2 rounded-md px-2.5 text-sm font-medium [&_svg]:size-[18px]"
+      className="hover:bg-accent flex h-[30px] w-full items-center gap-2 rounded-md px-2.5 text-sm font-medium [&_svg]:mx-px [&_svg]:size-[18px]"
       {...props}
     />
   );
 }
 
-type SectionProps = { title: string; roots: PageDto[]; pages: PageDto[]; children?: ReactNode };
-
-function Section({ title, roots, pages, children }: SectionProps) {
+function SearchButton({ onClick }: { onClick: () => void }) {
+  const isMac = useHydrated() && navigator.platform.startsWith('Mac');
   return (
-    <section>
-      <h2 className="text-muted-foreground px-2 pb-1 text-xs font-medium">{title}</h2>
-      <ul>
-        {roots.map((page) => (
-          <PageRow key={page.id} page={page} pages={pages} depth={0} section={title} />
-        ))}
-      </ul>
-      {children}
-    </section>
+    <button
+      className="bg-background text-muted-foreground hover:bg-accent mx-1 flex h-8 shrink-0 items-center justify-between rounded-lg border pr-1.5 pl-2 text-sm"
+      onClick={onClick}
+    >
+      Search
+      <kbd className="bg-accent rounded-sm px-1 font-sans text-xs">{isMac ? '⌘K' : 'Ctrl+K'}</kbd>
+    </button>
   );
 }
 
