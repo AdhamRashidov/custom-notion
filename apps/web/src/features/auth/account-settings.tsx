@@ -34,8 +34,7 @@ export function AccountSettings() {
         <ProfileForm me={me} />
       </SettingsSection>
       <SettingsSection title={me.hasPassword ? 'Change password' : 'Set a password'}>
-        {/* key: parol o'rnatilgach forma yangi holatda boshlanadi */}
-        <PasswordForm key={String(me.hasPassword)} me={me} />
+        <PasswordForm me={me} />
       </SettingsSection>
       <SettingsSection title="Devices">
         <Devices />

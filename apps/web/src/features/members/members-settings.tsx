@@ -107,7 +107,8 @@ function MemberRow({ member, workspace, hasInviteLink }: MemberRowProps) {
       {isOwner ? (
         <SelectField
           label={`Role of ${name}`}
-          value={member.role}
+          // Javob kelguncha tanlangan rol ko'rinadi, eskisiga qaytib ketmaydi
+          value={changeRole.isPending ? changeRole.variables.role : member.role}
           options={ROLES}
           disabled={changeRole.isPending}
           onValueChange={(role) => changeRole.mutate({ memberId: member.id, role })}
