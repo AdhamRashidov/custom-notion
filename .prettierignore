@@ -1,0 +1,7 @@
+dist
+.next
+.local
+package-lock.json
+apps/api/drizzle
+apps/web/src/components/ui
+next-env.d.ts

@@ -1,0 +1,142 @@
+import { sql } from 'drizzle-orm';
+import {
+  type AnyPgColumn,
+  customType,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+/** Fractional index kalitlari bayt tartibida solishtirilishi shart, shuning uchun COLLATE "C". */
+const orderKey = customType<{ data: string }>({ dataType: () => 'text collate "C"' });
+
+export const users = pgTable(
+  'users',
+  {
+    id: uuid().primaryKey(),
+    name: text().notNull(),
+    email: text().notNull(),
+    /** null = parol o'rnatilmagan: faqat email kodi yoki Google orqali kiradi. */
+    passwordHash: text('password_hash'),
+    useCase: text('use_case', { enum: ['work', 'personal', 'school'] }),
+    onboardedAt: timestamp('onboarded_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('users_email_uq').on(sql`lower(${t.email})`)],
+);
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    /** Token emas, uning SHA-256 xeshi: baza sizib chiqsa ham sessiyani o'g'irlab bo'lmaydi. */
+    tokenHash: text('token_hash').primaryKey(),
+    /** Ro'yxatda ko'rsatiladigan ochiq identifikator (token xeshi tashqariga chiqmaydi). */
+    id: uuid().notNull().unique().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    method: text({ enum: ['code', 'password', 'google'] }).notNull(),
+    userAgent: text('user_agent'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    lastActiveAt: timestamp('last_active_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('sessions_user_idx').on(t.userId)],
+);
+
+/** Har bir email uchun bitta faol kod. */
+export const authCodes = pgTable('auth_codes', {
+  email: text().primaryKey(),
+  codeHash: text('code_hash').notNull(),
+  attempts: integer().notNull().default(0),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
+export const oauthAccounts = pgTable(
+  'oauth_accounts',
+  {
+    provider: text({ enum: ['google'] }).notNull(),
+    subject: text().notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.provider, t.subject] }),
+    index('oauth_accounts_user_idx').on(t.userId),
+  ],
+);
+
+export const rateLimits = pgTable('rate_limits', {
+  key: text().primaryKey(),
+  count: integer().notNull(),
+  resetsAt: timestamp('resets_at', { withTimezone: true }).notNull(),
+});
+
+export const workspaces = pgTable('workspaces', {
+  id: uuid().primaryKey(),
+  name: text().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const workspaceMembers = pgTable(
+  'workspace_members',
+  {
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text({ enum: ['owner', 'member'] }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.userId] }),
+    index('workspace_members_user_idx').on(t.userId),
+  ],
+);
+
+export const pages = pgTable(
+  'pages',
+  {
+    id: uuid().primaryKey(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    parentId: uuid('parent_id').references((): AnyPgColumn => pages.id, { onDelete: 'cascade' }),
+    title: text().notNull(),
+    icon: text(),
+    position: orderKey().notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    trashedAt: timestamp('trashed_at', { withTimezone: true }),
+    /** Qaysi sahifa o'chirilganda bu ham trash'ga tushgan (o'zi bo'lsa: ildiz). */
+    trashedRootId: uuid('trashed_root_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('pages_siblings_idx').on(t.workspaceId, t.parentId, t.position),
+    index('pages_parent_idx').on(t.parentId),
+  ],
+);
+
+export const pageFavorites = pgTable(
+  'page_favorites',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    pageId: uuid('page_id')
+      .notNull()
+      .references(() => pages.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.pageId] }),
+    index('page_favorites_page_idx').on(t.pageId),
+  ],
+);
