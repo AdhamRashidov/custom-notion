@@ -1,4 +1,9 @@
-import type { ApiFailure, ApiResponse, ErrorCode } from '@nova/shared';
+import {
+  ACTIVE_USER_HEADER,
+  type ApiFailure,
+  type ApiResponse,
+  type ErrorCode,
+} from '@nova/shared';
 
 export class ApiError extends Error {
   readonly code: ErrorCode;
@@ -18,6 +23,16 @@ const OFFLINE: ApiFailure['error'] = {
 const KEEPALIVE_MAX_BYTES = 60_000;
 let keepaliveBytes = 0;
 
+let activeUserId: string | null = null;
+
+/**
+ * Oyna shu hisobga bog'lanadi: boshqa oynada hisob almashtirilsa ham bu yerdagi yozuvlar o'z
+ * egasining nomidan ketadi.
+ */
+export function bindToUser(userId: string): void {
+  activeUserId = userId;
+}
+
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
   let payload: ApiResponse<T>;
   const json = body === undefined ? undefined : JSON.stringify(body);
@@ -30,7 +45,10 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
       method,
       // Sahifa yopilayotganda yuborilgan oxirgi saqlash so'rovi ham yetib boradi
       keepalive,
-      headers: json === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: {
+        ...(json !== undefined && { 'Content-Type': 'application/json' }),
+        ...(activeUserId && { [ACTIVE_USER_HEADER]: activeUserId }),
+      },
       body: json,
     });
     payload = (await res.json()) as ApiResponse<T>;

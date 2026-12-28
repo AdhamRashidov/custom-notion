@@ -11,11 +11,20 @@ Manba: loyiha egasi belgilagan skrinshotlar (2026-12-28). Yangi funksiyadan oldi
 - **Database:** Table ko'rinishi, Name ustuni, "Add property", "New page" qatori, "New" tugmasi.
 - **View settings:** ko'rinish nomi, Layout, Property visibility, Filter, Sort.
 
+- **Workspace menyusi:** nom va a'zolar soni, Settings, Invite members, Add account, hisoblar workspace'lari bilan,
+  New workspace, Log out (bir nechta hisobda Log out all ham).
+- **Settings:** My account, Preferences (Appearance), General (nom), Members (taklif, havola, rollar, chiqarish, Leave).
+
 - **Yadro uchun zarur, skrinshotda chizilgan bo'lsa ham qoladi:** sahifaning "•••" menyusi (nomlash, ko'chirish, o'chirish)
   va Trash (tiklash). Qoida: asosiy funksiya ishlashi uchun kerak narsa qoladi, yetishmasa qo'shiladi.
 
+## Keyingi bosqich
+
+- **Share va Guest:** bitta sahifani tashqi odamga ochish; har bir sahifa uchun alohida ruxsat kerak.
+
 ## Hozircha kerak emas
 
+- **Pullik:** Upgrade va tarif belgilari.
 - **AI:** Ask AI, Notion AI, AI Autofill, Start transcribing.
 - **Sidebar:** Inbox va yangi sahifa ikonkalari, Home/Chat/Calendar tablari, Recents, Teamspaces, "Private" sarlavhasi,
   Customize sidebar, Connect apps, yordam va ilovalar ikonkalari.

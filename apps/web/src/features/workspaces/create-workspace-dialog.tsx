@@ -32,13 +32,13 @@ export function CreateWorkspaceDialog({ open, onOpenChange, onCloseAutoFocus }: 
             Pages in one workspace stay separate from the others.
           </DialogDescription>
         </DialogHeader>
-        <WorkspaceForm onDone={() => onOpenChange(false)} />
+        <WorkspaceForm onCreated={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function WorkspaceForm({ onDone }: { onDone: () => void }) {
+export function WorkspaceForm({ onCreated }: { onCreated?: () => void }) {
   const router = useRouter();
   const create = useCreateWorkspace();
   const { register, handleSubmit, formState } = useForm<WorkspaceInput>({
@@ -47,7 +47,7 @@ function WorkspaceForm({ onDone }: { onDone: () => void }) {
   const submit = handleSubmit((values) =>
     create.mutate(values, {
       onSuccess: (workspace) => {
-        onDone();
+        onCreated?.();
         router.push(workspaceHref(workspace.id));
       },
     }),

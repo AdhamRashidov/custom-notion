@@ -8,14 +8,14 @@ import { toast } from 'sonner';
 import { OfflineBanner } from '@/components/offline-banner';
 import { Toaster } from '@/components/ui/sonner';
 import { ApiError } from '@/lib/api-client';
+import { reloadAt } from '@/lib/reload-at';
 import { withNext } from '@/lib/routes';
 
 /** Sessiya tugagan bo'lsa login sahifasiga o'tkazadi; kirgach shu sahifaga qaytiladi. */
 function handleExpired(error: Error): boolean {
   if (!(error instanceof ApiError) || error.code !== 'UNAUTHENTICATED') return false;
   const { pathname, search } = window.location;
-  // To'liq qayta yuklash ataylab: xotiradagi barcha foydalanuvchi ma'lumoti tozalanadi
-  window.location.assign(withNext('/login', pathname + search));
+  reloadAt(withNext('/login', pathname + search));
   return true;
 }
 

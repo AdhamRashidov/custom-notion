@@ -11,6 +11,7 @@ import {
   Patch,
   Post,
   Put,
+  Req,
   Res,
 } from '@nestjs/common';
 import {
@@ -22,15 +23,16 @@ import {
   updateProfileSchema,
   type UserDto,
 } from '@nova/shared';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import {
   type AuthenticatedRequest,
   CurrentUser,
 } from '../../../shared/presentation/auth.decorators.js';
 import { IdPipe, ZodPipe } from '../../../shared/presentation/zod.pipe.js';
 import { AccountService } from '../application/account.service.js';
+import { BrowserAccountsService } from '../application/browser-accounts.service.js';
 import { SessionService } from '../application/session.service.js';
-import { clearSession } from './auth-cookies.js';
+import { readTokens, writeTokens } from './auth-cookies.js';
 
 const SessionId = createParamDecorator(
   (_: unknown, ctx: ExecutionContext) =>
@@ -42,6 +44,7 @@ export class AccountController {
   constructor(
     @Inject(AccountService) private readonly account: AccountService,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(BrowserAccountsService) private readonly accounts: BrowserAccountsService,
   ) {}
 
   @Get('me')
@@ -74,15 +77,37 @@ export class AccountController {
     return this.account.setPassword(user.id, sessionId, input);
   }
 
+  @Get('accounts')
+  listAccounts(@CurrentUser() user: UserDto, @Req() req: Request) {
+    return this.accounts.list(readTokens(req), user.id);
+  }
+
+  @Post('accounts/:id/switch')
+  @HttpCode(200)
+  async switchAccount(
+    @Param('id', IdPipe) id: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    writeTokens(res, await this.accounts.switchTo(readTokens(req), id));
+  }
+
+  /** Faqat shu hisobdan; brauzerdagi boshqalari ochiq qoladi. */
   @Post('logout')
   @HttpCode(200)
   async logout(
     @CurrentUser() user: UserDto,
-    @SessionId() sessionId: string,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    await this.sessions.revoke(sessionId, user.id);
-    clearSession(res);
+    writeTokens(res, await this.accounts.remove(readTokens(req), user.id));
+  }
+
+  @Post('logout/all')
+  @HttpCode(200)
+  async logoutAll(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    await this.accounts.removeAll(readTokens(req));
+    writeTokens(res, []);
   }
 
   @Get('sessions')

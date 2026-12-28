@@ -20,6 +20,7 @@ export class OpenIdGoogleOAuth extends GoogleOAuth {
     const url = oidc.buildAuthorizationUrl(await this.discover(), {
       redirect_uri: CALLBACK_URL.href,
       scope: 'openid email profile',
+      prompt: 'select_account', // ikkinchi hisob qo'shilganda Google birinchisini o'zi tanlab qo'ymasin
       state: request.state,
       nonce: request.nonce,
       code_challenge: await oidc.calculatePKCECodeChallenge(request.codeVerifier),

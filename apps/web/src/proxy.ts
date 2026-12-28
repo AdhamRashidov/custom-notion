@@ -1,7 +1,7 @@
 import { SESSION_COOKIE } from '@nova/shared';
 import { type NextRequest, NextResponse } from 'next/server';
 import { API_URL } from '@/lib/api-url';
-import { safePath, withNext } from '@/lib/routes';
+import { ADD_ACCOUNT_PARAM, safePath, withNext } from '@/lib/routes';
 
 const AUTH_PAGES = ['/login', '/signup'];
 
@@ -24,7 +24,8 @@ export async function proxy(req: NextRequest) {
 
   if (AUTH_PAGES.includes(pathname)) {
     const next = safePath(searchParams.get('next') ?? undefined);
-    return (await isSignedIn(req)) ? redirect(next) : NextResponse.next();
+    const isAdding = searchParams.has(ADD_ACCOUNT_PARAM);
+    return !isAdding && (await isSignedIn(req)) ? redirect(next) : NextResponse.next();
   }
   return req.cookies.has(SESSION_COOKIE)
     ? NextResponse.next()
@@ -32,5 +33,13 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/', '/w/:path*', '/onboarding', '/reset-password', '/login', '/signup'],
+  matcher: [
+    '/',
+    '/w/:path*',
+    '/invite/:path*',
+    '/onboarding',
+    '/reset-password',
+    '/login',
+    '/signup',
+  ],
 };

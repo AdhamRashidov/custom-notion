@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { inArray, lt, lte, or, sql } from 'drizzle-orm';
-import { RateLimitedError } from '../../../shared/domain/domain-error.js';
-import { Database } from '../../../shared/infrastructure/database/database.js';
-import { rateLimits } from '../../../shared/infrastructure/database/schema.js';
-import { RateLimiter } from '../domain/ports.js';
+import { RateLimitedError } from '../domain/domain-error.js';
+import { Database } from './database/database.js';
+import { rateLimits } from './database/schema.js';
+import { RateLimiter } from '../application/rate-limiter.js';
 import type { Quota, RateLimit } from '../domain/rate-limit.js';
 
 /** Hisoblagich bazada: API bir nechta nusxada ishlasa ham limit umumiy. */

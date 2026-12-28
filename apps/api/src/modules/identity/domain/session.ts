@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 const MINUTE = 60_000;
-const SESSION_TTL_MS = 30 * 24 * 60 * MINUTE;
+export const SESSION_TTL_MS = 30 * 24 * 60 * MINUTE;
 const RESET_WINDOW_MS = 15 * MINUTE;
 const ACTIVITY_STEP_MS = 5 * MINUTE;
 

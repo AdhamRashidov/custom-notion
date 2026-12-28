@@ -46,15 +46,16 @@ const HEADINGS = {
 };
 type Step = keyof typeof HEADINGS;
 
-export function OnboardingFlow() {
+/** `next`: taklif havolasi orqali kelgan odam profilini to'ldirgach o'sha yerga qaytadi. */
+export function OnboardingFlow({ next }: { next: string }) {
   const router = useRouter();
   const { data: me, error, refetch } = useMe();
   // Faqat allaqachon sozlangan hisob bilan kirilganda; yakunlashdagi o'tishni forma o'zi bajaradi
   useEffect(() => {
-    if (me?.onboarded) router.replace('/');
-  }, [me?.onboarded, router]);
+    if (me?.onboarded) router.replace(next);
+  }, [me?.onboarded, next, router]);
   if (error) return <ErrorState error={error} onRetry={() => void refetch()} />;
-  return me && !me.onboarded ? <OnboardingForm me={me} /> : <AuthSkeleton />;
+  return me && !me.onboarded ? <OnboardingForm me={me} next={next} /> : <AuthSkeleton />;
 }
 
 /** 80 belgilik ism qo'shimcha bilan workspace nomi chegarasidan oshib ketadi. */
@@ -63,7 +64,7 @@ function suggestWorkspaceName(name: string): string {
   return workspaceNameSchema.safeParse(suggestion).success ? suggestion : name;
 }
 
-function OnboardingForm({ me }: { me: UserDto }) {
+function OnboardingForm({ me, next }: { me: UserDto; next: string }) {
   const onboard = useOnboard();
   const logout = useLogout();
   const [step, setStep] = useState<Step>('profile');
@@ -86,7 +87,8 @@ function OnboardingForm({ me }: { me: UserDto }) {
   const finish = handleSubmit((input) =>
     onboard.mutate(input, {
       // To'liq yuklash: `me` va workspace'lar yangi holatdan boshlanadi
-      onSuccess: (workspace) => window.location.replace(workspaceHref(workspace.id)),
+      onSuccess: (workspace) =>
+        window.location.replace(next === '/' ? workspaceHref(workspace.id) : next),
     }),
   );
 
@@ -170,7 +172,7 @@ function OnboardingForm({ me }: { me: UserDto }) {
       )}
       <p className="text-muted-foreground text-xs">
         Signed in as {me.email}.{' '}
-        <button type="button" className="underline" onClick={() => logout.mutate()}>
+        <button type="button" className="underline" onClick={() => logout.mutate('current')}>
           Use another account
         </button>
       </p>

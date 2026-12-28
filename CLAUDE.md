@@ -22,13 +22,24 @@ Buyruqlar va tuzilma: [README.md](README.md). Nima quriladi, nima yo'q: [docs/SC
 
 - Hisob faqat email egaligi tasdiqlangach (kod yoki Google) yaratiladi; ochiq ro'yxatdan o'tish endpoint'i yo'q.
 - Kod uni so'ragan brauzerga bog'langan (`nova_flow` cookie), 10 daqiqa, 5 urinish, bir martalik.
-- Barcha limitlar bitta joyda: `identity/domain/rate-limit.ts`.
+- Kirish limitlari `identity/domain/rate-limit.ts` da, taklif limiti `workspace/domain/members.ts` da. `RateLimiter` va `Mailer`
+  portlari umumiy: `shared/application`.
 - Parol eski parolsiz faqat so'nggi 15 daqiqada email kodi bilan ochilgan sessiyada almashadi; boshqa sessiyalar yopiladi.
 - Parolga tayanib yozadigan har bir amal foydalanuvchi qatorini qulflab, xeshni qayta tekshiradi.
 - Baza xatolari logga so'rov parametrlarisiz yoziladi (`shared/database-error.ts`): ularda parol xeshi bo'lishi mumkin.
 - Testlarda klient `browser(t)` yoki `signUp(t)` orqali olinadi: har biri alohida IP, limitlar aralashmaydi.
 - API faqat JSON body qabul qiladi (CSRF himoyasi). `express.urlencoded` ni yoqmang.
 - Vitest 3 da qoldirilgan: 5-versiya npm 11.5 da `npm i <paket>` dan keyin native modulini yo'qotadi.
+
+## Hisoblar va a'zolar
+
+- Bir brauzerda 5 tagacha hisob: faoli `nova_session`, qolganlari `nova_accounts` cookie'sida. Ro'yxatni faqat
+  `BrowserAccountsService` o'zgartiradi.
+- Har bir oyna o'z hisobiga bog'langan (`bindToUser` → `x-nova-user` sarlavhasi): boshqa oynada hisob almashsa ham yozuv
+  begona nomidan ketmaydi. Sarlavha faqat shu brauzer cookie'laridagi hisoblardan tanlaydi, huquq bermaydi.
+- Hisob almashganda, chiqqanda va workspace'dan ketganda `reloadAt`: xotirada oldingi ma'lumot qolmaydi.
+- Email taklifi hisob bo'lsa darrov, bo'lmasa shu email bilan birinchi kirishda a'zolikka aylanadi (`acceptInvites`).
+- Rol va a'zolikni o'zgartiruvchi amal workspace'ni qulflaydi: kamida bitta egasi qoladi (`assertCanLoseOwner`).
 
 ## Sahifalar modeli
 

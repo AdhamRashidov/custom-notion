@@ -6,9 +6,9 @@ import type { PageDto, WorkspaceDto } from '@nova/shared';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/bootstrap.js';
+import { type EmailMessage, Mailer } from '../src/shared/application/mailer.js';
 import {
   GoogleOAuth,
-  Mailer,
   type OAuthProfile,
   type OAuthRequest,
 } from '../src/modules/identity/domain/ports.js';
@@ -16,10 +16,13 @@ import {
 /** Email o'rniga oxirgi kodni eslab qoladi. */
 export class FakeMailer extends Mailer {
   readonly codes = new Map<string, string>();
+  readonly messages: EmailMessage[] = [];
   sent = 0;
-  async sendCode(email: string, code: string): Promise<void> {
+  async send(message: EmailMessage): Promise<void> {
     this.sent++;
-    this.codes.set(email, code);
+    this.messages.push(message);
+    const code = /\b\d{6}\b/.exec(message.subject)?.[0];
+    if (code) this.codes.set(message.to, code);
   }
 }
 
@@ -68,9 +71,11 @@ export const browser = ({ app }: TestApp, ip = newIp()) =>
   request.agent(app.getHttpServer()).set('X-Forwarded-For', ip);
 
 /** Kod bilan kirib, onboarding'dan o'tgan foydalanuvchi klienti. */
-export async function signUp(t: TestApp, password?: string) {
-  const agent = browser(t);
-  const email = newEmail();
+export async function signUp(
+  t: TestApp,
+  password?: string,
+  { agent = browser(t), email = newEmail() } = {},
+) {
   await agent.post('/api/v1/auth/start').send({ email }).expect(200);
   const code = t.mailer.codes.get(email);
   await agent.post('/api/v1/auth/code/verify').send({ email, code }).expect(200);

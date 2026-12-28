@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { OnboardingInput, SetPasswordInput, UserDto, WorkspaceDto } from '@nova/shared';
+import { RateLimiter } from '../../../shared/application/rate-limiter.js';
 import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
 import {
   ConflictError,
@@ -7,7 +8,7 @@ import {
   RuleViolationError,
 } from '../../../shared/domain/domain-error.js';
 import { WorkspaceService } from '../../workspace/application/workspace.service.js';
-import { PasswordHasher, RateLimiter, SessionRepository, UserRepository } from '../domain/ports.js';
+import { PasswordHasher, SessionRepository, UserRepository } from '../domain/ports.js';
 import { passwordChangeLimit } from '../domain/rate-limit.js';
 import { canResetPassword } from '../domain/session.js';
 import type { User } from '../domain/user.js';

@@ -1,48 +1,48 @@
 'use client';
 
-import { Check, ChevronDown, LogOut, Monitor, Moon, Plus, Settings, Sun } from 'lucide-react';
-import { useTheme } from 'next-themes';
+import type { AccountDto } from '@nova/shared';
+import { Check, ChevronDown, LogOut, Mail, Plus, Settings, UserRoundPlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { Initial } from '@/components/initial';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { AccountDialog } from '@/features/auth/account-dialog';
-import { useLogout, useMe } from '@/features/auth/use-auth';
+import { useAccounts, useLogout, useMe, useSwitchAccount } from '@/features/auth/use-auth';
+import { countMembers } from '@/features/members/count-members';
+import { SettingsDialog, type SettingsTab } from '@/features/settings/settings-dialog';
 import { CreateWorkspaceDialog } from '@/features/workspaces/create-workspace-dialog';
 import { useWorkspaces } from '@/features/workspaces/use-workspaces';
-import { workspaceHref } from '@/lib/routes';
+import { ADD_ACCOUNT_HREF, workspaceHref } from '@/lib/routes';
 
-const Initial = ({ name }: { name: string }) => (
-  <span
-    aria-hidden
-    className="bg-muted-foreground/20 grid size-5 shrink-0 place-items-center rounded-sm text-xs font-medium"
-  >
-    {name.charAt(0).toUpperCase()}
-  </span>
-);
-
+/** Notion'dagi tartib: joriy workspace va uning amallari, keyin hisoblar workspace'lari bilan. */
 export function WorkspaceMenu({ workspaceId }: { workspaceId: string }) {
   const router = useRouter();
-  const { theme, setTheme } = useTheme();
+  const [open, setOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
+  const [creating, setCreating] = useState(false);
   const { data: me } = useMe();
   const { data: workspaces = [] } = useWorkspaces();
+  const { data: accounts = [] } = useAccounts(open);
+  const switchAccount = useSwitchAccount();
   const logout = useLogout();
-  const [creating, setCreating] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const focusTrigger = () => trigger.current?.focus();
   const current = workspaces.find((w) => w.id === workspaceId);
+  const otherAccounts = accounts.filter((account) => !account.isCurrent);
+
+  /** Hisob to'liq qayta yuklash bilan almashadi: xotirada oldingisining ma'lumoti qolmaydi. */
+  const openInAccount = (accountId: string, path: string) =>
+    switchAccount.mutate({ accountId, path });
+
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger
           ref={trigger}
           className="hover:bg-accent flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm font-medium"
@@ -51,50 +51,102 @@ export function WorkspaceMenu({ workspaceId }: { workspaceId: string }) {
           <span className="truncate">{current?.name}</span>
           <ChevronDown className="text-muted-foreground size-3.5 shrink-0" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-72">
+        <DropdownMenuContent align="start" className="w-[300px]">
+          {current && (
+            <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-2.5">
+              <Initial name={current.name} className="size-9 rounded-md text-lg" />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium">{current.name}</span>
+                <span className="text-muted-foreground block text-xs">
+                  {countMembers(current.memberCount)}
+                </span>
+              </span>
+            </div>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setSettingsTab('account')}>
+            <Settings /> Settings
+          </DropdownMenuItem>
+          {current?.role === 'owner' && (
+            <DropdownMenuItem onSelect={() => setSettingsTab('members')}>
+              <Mail /> Invite members
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem onSelect={() => router.push(ADD_ACCOUNT_HREF)}>
+            <UserRoundPlus /> Add account
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuLabel className="truncate">{me?.email}</DropdownMenuLabel>
           {workspaces.map((w) => (
-            <DropdownMenuItem key={w.id} onSelect={() => router.push(workspaceHref(w.id))}>
-              <Initial name={w.name} />
-              <span className="flex-1 truncate">{w.name}</span>
-              {w.id === workspaceId && <Check />}
-            </DropdownMenuItem>
+            <WorkspaceItem
+              key={w.id}
+              name={w.name}
+              isCurrent={w.id === workspaceId}
+              onSelect={() => router.push(workspaceHref(w.id))}
+            />
           ))}
-          <DropdownMenuItem onSelect={() => setCreating(true)}>
-            <Plus /> New workspace
+          <DropdownMenuItem className="text-primary" onSelect={() => setCreating(true)}>
+            <Plus className="text-primary" /> New workspace
           </DropdownMenuItem>
+          {otherAccounts.map((account) => (
+            <OtherAccount key={account.id} account={account} onOpen={openInAccount} />
+          ))}
           <DropdownMenuSeparator />
-          <DropdownMenuLabel>Appearance</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-            <DropdownMenuRadioItem value="light">
-              <Sun /> Light
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="dark">
-              <Moon /> Dark
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="system">
-              <Monitor /> Use system setting
-            </DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => setAccountOpen(true)}>
-            <Settings /> My account
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => logout.mutate()}>
+          <DropdownMenuItem onSelect={() => logout.mutate('current')}>
             <LogOut /> Log out
           </DropdownMenuItem>
+          {otherAccounts.length > 0 && (
+            <DropdownMenuItem onSelect={() => logout.mutate('all')}>
+              <LogOut /> Log out all
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <AccountDialog
-        open={accountOpen}
-        onOpenChange={setAccountOpen}
-        onCloseAutoFocus={focusTrigger}
-      />
+      {current && (
+        <SettingsDialog
+          workspace={current}
+          tab={settingsTab}
+          onTabChange={setSettingsTab}
+          onCloseAutoFocus={focusTrigger}
+        />
+      )}
       <CreateWorkspaceDialog
         open={creating}
         onOpenChange={setCreating}
         onCloseAutoFocus={focusTrigger}
       />
+    </>
+  );
+}
+
+type WorkspaceItemProps = { name: string; isCurrent?: boolean; onSelect: () => void };
+
+function WorkspaceItem({ name, isCurrent, onSelect }: WorkspaceItemProps) {
+  return (
+    <DropdownMenuItem onSelect={onSelect}>
+      <Initial name={name} />
+      <span className="flex-1 truncate">{name}</span>
+      {isCurrent && <Check aria-label="Current workspace" />}
+    </DropdownMenuItem>
+  );
+}
+
+type OtherAccountProps = {
+  account: AccountDto;
+  onOpen: (accountId: string, path: string) => void;
+};
+
+function OtherAccount({ account: { id, email, workspaces }, onOpen }: OtherAccountProps) {
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel className="truncate">{email}</DropdownMenuLabel>
+      {workspaces.map((w) => (
+        <WorkspaceItem key={w.id} name={w.name} onSelect={() => onOpen(id, workspaceHref(w.id))} />
+      ))}
+      {workspaces.length === 0 && (
+        <DropdownMenuItem onSelect={() => onOpen(id, '/')}>Finish setting up</DropdownMenuItem>
+      )}
     </>
   );
 }

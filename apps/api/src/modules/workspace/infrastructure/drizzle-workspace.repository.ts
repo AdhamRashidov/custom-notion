@@ -5,6 +5,7 @@ import { Database } from '../../../shared/infrastructure/database/database.js';
 import { workspaceMembers, workspaces } from '../../../shared/infrastructure/database/schema.js';
 import type { Membership, Workspace } from '../domain/workspace.js';
 import { WorkspaceRepository } from '../domain/workspace.repository.js';
+import { memberCount } from './member-count.js';
 
 @Injectable()
 export class DrizzleWorkspaceRepository extends WorkspaceRepository {
@@ -28,6 +29,7 @@ export class DrizzleWorkspaceRepository extends WorkspaceRepository {
       .select({
         workspace: { id: workspaces.id, name: workspaces.name },
         role: workspaceMembers.role,
+        memberCount,
       })
       .from(workspaceMembers)
       .innerJoin(workspaces, eq(workspaces.id, workspaceMembers.workspaceId))

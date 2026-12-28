@@ -43,6 +43,13 @@
       "when": 1798458404264,
       "tag": "0005_databases",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798461039944,
+      "tag": "0006_members",
+      "breakpoints": true
     }
   ]
 }

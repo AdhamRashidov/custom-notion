@@ -5,21 +5,22 @@ import {
   type PasswordLoginInput,
   type VerifyCodeInput,
 } from '@nova/shared';
+import { Mailer } from '../../../shared/application/mailer.js';
+import { RateLimiter } from '../../../shared/application/rate-limiter.js';
 import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
 import { RuleViolationError } from '../../../shared/domain/domain-error.js';
 import { hashCode, issueCode } from '../domain/auth-code.js';
 import {
   AuthCodeRepository,
   GoogleOAuth,
-  Mailer,
   type OAuthRequest,
   PasswordHasher,
-  RateLimiter,
   UserRepository,
 } from '../domain/ports.js';
 import { codeLimit, passwordLimit } from '../domain/rate-limit.js';
 import { hashSecret } from '../domain/secret.js';
 import { createUser } from '../domain/user.js';
+import { codeEmail } from './code-email.js';
 import { SessionService, type SignedIn } from './session.service.js';
 
 /** `flow` kodni so'ragan brauzerning tasodifiy belgisi. */
@@ -54,7 +55,7 @@ export class SignInService {
     // Hozirgina yuborilgan kod hali amal qiladi, ikkinchi xat shart emas
     if (!(await this.codes.replace(record))) return this.limiter.refund(limit);
     try {
-      await this.mailer.sendCode(email, code);
+      await this.mailer.send(codeEmail(email, code));
     } catch (cause) {
       await this.codes.consume(record.flowHash, record.codeHash);
       await this.limiter.refund(limit);

@@ -1,10 +1,12 @@
 import { randomBytes } from 'node:crypto';
-import { SESSION_COOKIE, type UserDto } from '@nova/shared';
+import { SESSION_COOKIE } from '@nova/shared';
 import type { CookieOptions, Request, Response } from 'express';
 import { env } from '../../../config/env.js';
-import type { SignedIn } from '../application/session.service.js';
+import { SESSION_TTL_MS } from '../application/session.service.js';
 
 const FLOW_COOKIE = 'nova_flow';
+/** Qolgan hisoblar vergul bilan; faol hisob `SESSION_COOKIE` da. */
+const ACCOUNTS_COOKIE = 'nova_accounts';
 const OAUTH_COOKIE = 'nova_oauth';
 const OPTIONS: CookieOptions = {
   httpOnly: true,
@@ -14,6 +16,7 @@ const OPTIONS: CookieOptions = {
 };
 /** Kirish jarayoni davomida kerak bo'ladigan cookie'lar uchun. */
 const SHORT_LIVED: CookieOptions = { ...OPTIONS, maxAge: 10 * 60_000 };
+const LONG_LIVED: CookieOptions = { ...OPTIONS, maxAge: SESSION_TTL_MS };
 
 /** Cookie qiymatini foydalanuvchi yuboradi, `j:` prefiksi bilan u obyekt ham bo'lib kelishi mumkin. */
 function read(req: Request, name: string): string | null {
@@ -21,14 +24,19 @@ function read(req: Request, name: string): string | null {
   return typeof value === 'string' && value ? value : null;
 }
 
-export const readSession = (req: Request) => read(req, SESSION_COOKIE);
+/** Shu brauzerda ochiq hisoblarning tokenlari; birinchisi sukutdagi hisob. */
+export const readTokens = (req: Request): string[] => {
+  const active = read(req, SESSION_COOKIE);
+  const others = read(req, ACCOUNTS_COOKIE)?.split(',') ?? [];
+  return [...new Set([active, ...others])].filter((token): token is string => Boolean(token));
+};
 
-export function writeSession(res: Response, { user, token, expiresAt }: SignedIn): UserDto {
-  res.cookie(SESSION_COOKIE, token, { ...OPTIONS, expires: expiresAt });
-  return user;
+export function writeTokens(res: Response, [active, ...others]: string[]): void {
+  const write = (name: string, value?: string) =>
+    value ? res.cookie(name, value, LONG_LIVED) : res.clearCookie(name, OPTIONS);
+  write(SESSION_COOKIE, active);
+  write(ACCOUNTS_COOKIE, others.join());
 }
-
-export const clearSession = (res: Response) => res.clearCookie(SESSION_COOKIE, OPTIONS);
 
 /** Kodni so'ragan brauzer belgisi; qayta yuborishda o'zgarmaydi. */
 export function openFlow(req: Request, res: Response): string {

@@ -1,5 +1,4 @@
 import type { AuthCode } from './auth-code.js';
-import type { RateLimit } from './rate-limit.js';
 import type { Session } from './session.js';
 import type { User } from './user.js';
 
@@ -40,21 +39,10 @@ export abstract class AuthCodeRepository {
   abstract consume(flowHash: string, codeHash: string): Promise<boolean>;
 }
 
-export abstract class RateLimiter {
-  /** Kvotalardan biri tugagan bo'lsa RateLimitedError tashlaydi. */
-  abstract consume(limit: RateLimit): Promise<void>;
-  /** Hisobga olinmasligi kerak bo'lgan bitta urinishni qaytaradi. */
-  abstract refund(limit: RateLimit): Promise<void>;
-}
-
 export abstract class PasswordHasher {
   abstract hash(password: string): Promise<string>;
   /** hash null bo'lsa ham bir xil vaqt sarflaydi (email borligini vaqtdan bilib bo'lmasin). */
   abstract verify(password: string, hash: string | null): Promise<boolean>;
-}
-
-export abstract class Mailer {
-  abstract sendCode(email: string, code: string): Promise<void>;
 }
 
 export abstract class GoogleOAuth {

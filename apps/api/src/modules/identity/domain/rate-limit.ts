@@ -1,8 +1,7 @@
+import type { RateLimit } from '../../../shared/domain/rate-limit.js';
+
 const HOUR = 60 * 60_000;
 const QUARTER = HOUR / 4;
-
-export type Quota = { key: string; limit: number; windowMs: number };
-export type RateLimit = { message: string; quotas: Quota[] };
 
 /*
  * Kvotalar tartib bilan sarflanadi va birinchi tugaganida to'xtaydi. Email bo'yicha umumiy chegara

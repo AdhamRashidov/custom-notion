@@ -1,31 +1,50 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { SessionDto, UserDto } from '@nova/shared';
+import { MemberService } from '../../workspace/application/member.service.js';
 import { SessionRepository } from '../domain/ports.js';
 import { hashSecret } from '../domain/secret.js';
-import { openSession, shouldTouch, type SignInMethod } from '../domain/session.js';
+import { openSession, SESSION_TTL_MS, shouldTouch, type SignInMethod } from '../domain/session.js';
 import type { User } from '../domain/user.js';
 import { toUserDto } from './user.dto.js';
 
-export type SignedIn = { user: UserDto; token: string; expiresAt: Date };
+export { SESSION_TTL_MS };
+export type SignedIn = { user: UserDto; token: string };
+export type OpenSession = SignedIn & { sessionId: string };
 
 @Injectable()
 export class SessionService {
-  constructor(@Inject(SessionRepository) private readonly sessions: SessionRepository) {}
+  constructor(
+    @Inject(SessionRepository) private readonly sessions: SessionRepository,
+    @Inject(MemberService) private readonly members: MemberService,
+  ) {}
 
   async open(user: User, method: SignInMethod, userAgent: string | null): Promise<SignedIn> {
     const token = randomBytes(32).toString('base64url');
     const tokenHash = hashSecret(token);
     const session = openSession({ userId: user.id, tokenHash, method, userAgent });
     await this.sessions.add(session);
-    return { user: toUserDto(user), token, expiresAt: session.expiresAt };
+    await this.members.acceptInvites(user.email);
+    return { user: toUserDto(user), token };
   }
 
-  async authenticate(token: string): Promise<{ user: UserDto; sessionId: string } | null> {
+  /**
+   * Birinchi amaldagi sessiya. `userId` berilsa aynan o'sha hisobniki: boshqa oynada hisob almashsa ham
+   * bu oyna o'z hisobida qoladi.
+   */
+  async authenticate(tokens: string[], userId?: string): Promise<OpenSession | null> {
+    for (const token of tokens) {
+      const found = await this.sessions.find(hashSecret(token));
+      if (!found || (userId && found.user.id !== userId)) continue;
+      if (shouldTouch(found.session)) await this.sessions.touch(found.session.id);
+      return { user: toUserDto(found.user), sessionId: found.session.id, token };
+    }
+    return null;
+  }
+
+  async find(token: string): Promise<OpenSession | null> {
     const found = await this.sessions.find(hashSecret(token));
-    if (!found) return null;
-    if (shouldTouch(found.session)) await this.sessions.touch(found.session.id);
-    return { user: toUserDto(found.user), sessionId: found.session.id };
+    return found && { user: toUserDto(found.user), sessionId: found.session.id, token };
   }
 
   async list(userId: string, currentId: string): Promise<SessionDto[]> {

@@ -18,6 +18,7 @@ import {
   emailSchema,
   type PasswordLoginInput,
   passwordLoginSchema,
+  type UserDto,
   type VerifyCodeInput,
   verifyCodeSchema,
 } from '@nova/shared';
@@ -27,14 +28,17 @@ import { env } from '../../../config/env.js';
 import { describeError } from '../../../shared/database-error.js';
 import { Public } from '../../../shared/presentation/auth.decorators.js';
 import { ZodPipe } from '../../../shared/presentation/zod.pipe.js';
+import { BrowserAccountsService } from '../application/browser-accounts.service.js';
+import type { SignedIn } from '../application/session.service.js';
 import { SignInService } from '../application/sign-in.service.js';
 import {
   clearFlow,
   openFlow,
   readFlow,
+  readTokens,
   takeOAuth,
   writeOAuth,
-  writeSession,
+  writeTokens,
 } from './auth-cookies.js';
 
 const oauthRequestSchema = z.object({
@@ -53,7 +57,10 @@ const UserAgent = createParamDecorator(
 export class SignInController {
   private readonly logger = new Logger(SignInController.name);
 
-  constructor(@Inject(SignInService) private readonly signIn: SignInService) {}
+  constructor(
+    @Inject(SignInService) private readonly signIn: SignInService,
+    @Inject(BrowserAccountsService) private readonly accounts: BrowserAccountsService,
+  ) {}
 
   @Get('providers')
   providers(): AuthProvidersDto {
@@ -91,7 +98,8 @@ export class SignInController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const user = writeSession(res, await this.signIn.withCode(input, readFlow(req), userAgent));
+    const signedIn = await this.signIn.withCode(input, readFlow(req), userAgent);
+    const user = await this.enter(req, res, signedIn);
     clearFlow(res);
     return user;
   }
@@ -102,9 +110,10 @@ export class SignInController {
     @Body(new ZodPipe(passwordLoginSchema)) input: PasswordLoginInput,
     @Ip() ip: string,
     @UserAgent() userAgent: string | null,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return writeSession(res, await this.signIn.withPassword(input, { ip, userAgent }));
+    return this.enter(req, res, await this.signIn.withPassword(input, { ip, userAgent }));
   }
 
   @Get('google')
@@ -125,9 +134,15 @@ export class SignInController {
     return this.redirectOrFail(res, async () => {
       const request = oauthRequestSchema.parse(takeOAuth(req, res));
       const query = new URL(req.originalUrl, env.WEB_URL).search;
-      writeSession(res, await this.signIn.withGoogle(query, request, userAgent));
+      await this.enter(req, res, await this.signIn.withGoogle(query, request, userAgent));
       return new URL('/', env.WEB_URL).href;
     });
+  }
+
+  /** Brauzerda oldin ochilgan hisoblar yopilmaydi. */
+  private async enter(req: Request, res: Response, signedIn: SignedIn): Promise<UserDto> {
+    writeTokens(res, await this.accounts.add(readTokens(req), signedIn));
+    return signedIn.user;
   }
 
   /** Google marshrutlarini brauzerning o'zi ochadi, shuning uchun xatoda ham JSON emas, sahifa ko'rinadi. */

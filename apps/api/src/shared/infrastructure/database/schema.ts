@@ -104,8 +104,30 @@ export const rateLimits = pgTable(
 export const workspaces = pgTable('workspaces', {
   id: uuid().primaryKey(),
   name: text().notNull(),
+  /** Havola orqali qo'shilish o'chiq bo'lsa null. */
+  inviteToken: text('invite_token').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Hali hisobi yo'q odamlarga takliflar; shu email bilan kirilganda a'zolikka aylanadi. */
+export const workspaceInvites = pgTable(
+  'workspace_invites',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    /** Doim kichik harfda. */
+    email: text().notNull(),
+    role: text({ enum: WORKSPACE_ROLES }).notNull(),
+    invitedBy: uuid('invited_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('workspace_invites_email_uq').on(t.workspaceId, t.email),
+    index('workspace_invites_email_idx').on(t.email),
+  ],
+);
 
 export const workspaceMembers = pgTable(
   'workspace_members',

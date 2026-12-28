@@ -15,6 +15,7 @@ import { useForm } from 'react-hook-form';
 import { Field, FormError } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { APP_NAME } from '@/lib/config';
+import { rememberNext } from '@/lib/pending-next';
 import { withNext } from '@/lib/routes';
 import { AuthShell, HiddenUsername, SubmitButton, TextButton } from './auth-shell';
 import { CodeStep } from './code-step';
@@ -40,20 +41,26 @@ const COPY = {
   },
 } as const;
 
-type Props = { mode: keyof typeof COPY; next: string; googleFailed?: boolean };
+type Props = {
+  mode: keyof typeof COPY;
+  next: string;
+  /** Ochiq hisob yoniga ikkinchisi qo'shilyapti */
+  adding?: boolean;
+  googleFailed?: boolean;
+};
 
 /** Notion kabi: avval email, keyin hisobga qarab parol yoki emailga yuborilgan kod. */
-export function SignInFlow({ mode, next, googleFailed }: Props) {
+export function SignInFlow({ mode, next, adding, googleFailed }: Props) {
   const router = useRouter();
   const copy = COPY[mode];
   const [email, setEmail] = useState('');
   const [step, setStep] = useState<Step>({ name: 'email' });
   const editEmail = () => setStep({ name: 'email' });
-  // Yangi hisobda hali ochiladigan sahifa yo'q, shuning uchun onboarding'ga `next` berilmaydi
-  const enter = (user: UserDto) => router.replace(user.onboarded ? next : '/onboarding');
+  const enter = (user: UserDto) =>
+    router.replace(user.onboarded ? next : withNext('/onboarding', next));
 
   return (
-    <AuthShell title={copy.title} subtitle={copy.subtitle}>
+    <AuthShell title={copy.title} subtitle={adding ? 'Add another account' : copy.subtitle}>
       {step.name === 'email' && (
         <>
           <EmailStep
@@ -65,7 +72,7 @@ export function SignInFlow({ mode, next, googleFailed }: Props) {
               );
             }}
           />
-          <GoogleSection failed={googleFailed} />
+          <GoogleSection next={next} failed={googleFailed} />
         </>
       )}
       {step.name === 'password' && (
@@ -84,19 +91,19 @@ export function SignInFlow({ mode, next, googleFailed }: Props) {
         />
       )}
       <p className="text-muted-foreground text-center text-sm">
-        {copy.question}{' '}
+        {adding ? 'Changed your mind?' : copy.question}{' '}
         <Link
           className="hover:text-foreground underline underline-offset-2"
-          href={withNext(copy.href, next)}
+          href={adding ? '/' : withNext(copy.href, next)}
         >
-          {copy.link}
+          {adding ? 'Go back' : copy.link}
         </Link>
       </p>
     </AuthShell>
   );
 }
 
-function GoogleSection({ failed }: { failed?: boolean }) {
+function GoogleSection({ next, failed }: { next: string; failed?: boolean }) {
   const { data } = useProviders();
   if (!data?.google) return null;
   return (
@@ -106,7 +113,7 @@ function GoogleSection({ failed }: { failed?: boolean }) {
       </div>
       <Button asChild variant="outline" className="h-18 flex-col gap-1.5 rounded-[8px] text-sm">
         {/* API'ga to'liq o'tish kerak: u Google'ga yo'naltiradi */}
-        <a href="/api/v1/auth/google">
+        <a href="/api/v1/auth/google" onClick={() => rememberNext(next)}>
           <GoogleLogo /> Google
         </a>
       </Button>

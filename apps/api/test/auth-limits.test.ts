@@ -63,12 +63,12 @@ describe('xat yuborish', () => {
   it('yetib bormagan xatlar soatlik limitni yemaydi', async () => {
     const email = newEmail();
     const web = browser(t);
-    const original = t.mailer.sendCode;
-    t.mailer.sendCode = () => Promise.reject(new Error('smtp down'));
+    const original = t.mailer.send;
+    t.mailer.send = () => Promise.reject(new Error('smtp down'));
     try {
       for (let i = 0; i < 6; i++) await start(web, email).expect(500);
     } finally {
-      t.mailer.sendCode = original;
+      t.mailer.send = original;
     }
     await start(web, email).expect(200);
   });

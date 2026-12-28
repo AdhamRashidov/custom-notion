@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { nameSchema } from './primitives.js';
-import { workspaceNameSchema } from './workspace.js';
+import { emailAddressSchema, nameSchema } from './primitives.js';
+import { type WorkspaceDto, workspaceNameSchema } from './workspace.js';
 
-const email = z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address').max(254));
+const email = emailAddressSchema;
 const PASSWORD_MAX = 128;
 const tooLong = `Use at most ${PASSWORD_MAX} characters`;
 const newPassword = z.string().min(8, 'Use at least 8 characters').max(PASSWORD_MAX, tooLong);
@@ -57,6 +57,15 @@ export type UserDto = {
   onboarded: boolean;
   hasPassword: boolean;
 };
+
+/** Shu brauzerda ochiq hisob va uning workspace'lari. */
+export type AccountDto = Pick<UserDto, 'id' | 'name' | 'email'> & {
+  isCurrent: boolean;
+  workspaces: WorkspaceDto[];
+};
+
+/** So'rov qaysi hisob nomidan ekani; brauzerda bir nechta hisob ochiq bo'lishi mumkin. */
+export const ACTIVE_USER_HEADER = 'x-nova-user';
 
 /** Email kiritilgandan keyingi qadam. `code` bo'lsa kod allaqachon yuborilgan. */
 export type AuthStartDto = { next: 'password' | 'code' };

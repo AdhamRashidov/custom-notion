@@ -1,4 +1,5 @@
 import type {
+  AccountDto,
   AuthProvidersDto,
   AuthStartDto,
   EmailInput,
@@ -12,7 +13,8 @@ import type {
   WorkspaceDto,
 } from '@nova/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api-client';
+import { api, bindToUser } from '@/lib/api-client';
+import { reloadAt } from '@/lib/reload-at';
 
 const ME = ['me'];
 const SESSIONS = ['sessions'];
@@ -20,7 +22,14 @@ const SESSIONS = ['sessions'];
 const inline = { inlineError: true };
 
 export function useMe() {
-  return useQuery({ queryKey: ME, queryFn: () => api<UserDto>('GET', '/auth/me') });
+  return useQuery({
+    queryKey: ME,
+    queryFn: async () => {
+      const me = await api<UserDto>('GET', '/auth/me');
+      bindToUser(me.id);
+      return me;
+    },
+  });
 }
 
 export function useProviders() {
@@ -52,6 +61,7 @@ function useSignIn<T>(path: string) {
     mutationFn: (input: T) => api<UserDto>('POST', path, input),
     onSuccess: (user) => {
       client.clear(); // oldingi foydalanuvchining keshi qolmasin
+      bindToUser(user.id);
       client.setQueryData(ME, user);
     },
   });
@@ -105,11 +115,29 @@ export function useRevokeSessions() {
   });
 }
 
+/** Shu brauzerda ochiq hisoblar. */
+export function useAccounts(enabled: boolean) {
+  return useQuery({
+    queryKey: ['accounts'],
+    queryFn: () => api<AccountDto[]>('GET', '/auth/accounts'),
+    staleTime: 0,
+    enabled,
+  });
+}
+
+export function useSwitchAccount() {
+  return useMutation({
+    mutationFn: ({ accountId }: { accountId: string; path: string }) =>
+      api<null>('POST', `/auth/accounts/${accountId}/switch`),
+    onSuccess: (_result, { path }) => reloadAt(path),
+  });
+}
+
+/** Boshqa hisoblar ochiq bo'lsa ulardan biriga, bo'lmasa login sahifasiga o'tadi. */
 export function useLogout() {
   return useMutation({
-    mutationFn: () => api<null>('POST', '/auth/logout'),
-    // To'liq qayta yuklash ataylab: xotiradagi barcha foydalanuvchi ma'lumoti tozalanadi
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    onSuccess: () => window.location.assign('/login'),
+    mutationFn: (scope: 'current' | 'all') =>
+      api<null>('POST', scope === 'all' ? '/auth/logout/all' : '/auth/logout'),
+    onSuccess: () => reloadAt('/'),
   });
 }

@@ -17,5 +17,11 @@ export const nameSchema = (emptyMessage: string) =>
     .overwrite((value) => value.trim())
     .min(1, emptyMessage);
 
+export const emailAddressSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email('Enter a valid email address').max(254));
+
 /** Postgres UUID'ni kichik harfda qaytaradi; taqqoslash to'g'ri bo'lishi uchun kirishda ham shunday. */
 export const idSchema = z.uuid('Invalid id').toLowerCase();

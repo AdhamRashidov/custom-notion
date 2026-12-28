@@ -8,19 +8,12 @@ import {
   updateProfileSchema,
   type UserDto,
 } from '@nova/shared';
-import type { ComponentProps, ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Field, FormError } from '@/components/form';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SettingsSection } from '@/features/settings/settings-section';
 import { HiddenUsername } from './auth-shell';
 import { deviceName } from './device-name';
 import {
@@ -31,48 +24,23 @@ import {
   useUpdateProfile,
 } from './use-auth';
 
-type Props = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-} & Pick<ComponentProps<typeof DialogContent>, 'onCloseAutoFocus'>;
-
-export function AccountDialog({ open, onOpenChange, onCloseAutoFocus }: Props) {
+export function AccountSettings() {
   const { data: me } = useMe();
+  if (!me) return <Skeleton aria-busy className="h-24 w-full" />;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="max-h-[85svh] overflow-y-auto sm:max-w-lg"
-        onCloseAutoFocus={onCloseAutoFocus}
-      >
-        <DialogHeader>
-          <DialogTitle>My account</DialogTitle>
-          <DialogDescription>{me?.email}</DialogDescription>
-        </DialogHeader>
-        {me && (
-          <div className="divide-y">
-            <Section title="Profile">
-              <ProfileForm me={me} />
-            </Section>
-            <Section title={me.hasPassword ? 'Change password' : 'Set a password'}>
-              {/* key: parol o'rnatilgach forma yangi holatda boshlanadi */}
-              <PasswordForm key={String(me.hasPassword)} me={me} />
-            </Section>
-            <Section title="Devices">
-              <Devices />
-            </Section>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="grid gap-3 py-5 first:pt-1 last:pb-0">
-      <h3 className="text-sm font-medium">{title}</h3>
-      {children}
-    </section>
+    <>
+      <SettingsSection title="Profile">
+        <p className="text-muted-foreground">{me.email}</p>
+        <ProfileForm me={me} />
+      </SettingsSection>
+      <SettingsSection title={me.hasPassword ? 'Change password' : 'Set a password'}>
+        {/* key: parol o'rnatilgach forma yangi holatda boshlanadi */}
+        <PasswordForm key={String(me.hasPassword)} me={me} />
+      </SettingsSection>
+      <SettingsSection title="Devices">
+        <Devices />
+      </SettingsSection>
+    </>
   );
 }
 
