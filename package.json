@@ -11,6 +11,7 @@
     "node": ">=22.12"
   },
   "scripts": {
+    "prepare": "npm run build -w @nova/shared",
     "dev": "turbo run dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",

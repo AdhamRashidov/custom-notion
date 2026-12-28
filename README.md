@@ -7,10 +7,9 @@ Notion'dan ilhomlangan workspace ilovasi (AI funksiyalarisiz). npm workspaces + 
 Kerak: Node 22.12+ va PostgreSQL 16+.
 
 ```bash
-npm install
+npm install                               # packages/shared ham yig'iladi: tiplar, migratsiya va testlar shunga tayanadi
 cp apps/api/.env.example apps/api/.env    # DATABASE_URL ga o'z parolingiz va bazangizni yozing
 createdb -h localhost -U postgres custom_notion
-npm run build -w @nova/shared             # migratsiya va testlar shunga tayanadi
 npm run db:migrate
 npm run dev                               # web :3000, api :4000
 ```
