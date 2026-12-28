@@ -8,24 +8,18 @@ type ShellProps = { title: ReactNode; subtitle?: string; children: ReactNode };
 
 export function AuthShell({ title, subtitle, children }: ShellProps) {
   return (
-    <div className="flex min-h-svh flex-col">
-      <header className="flex items-center gap-2 px-5 py-4 text-sm font-semibold">
-        <span
-          aria-hidden
-          className="bg-foreground text-background grid size-6 place-items-center rounded-md"
-        >
+    <main className="mx-auto flex min-h-svh w-full max-w-[400px] flex-col px-5 pt-[10vh] pb-16">
+      <div aria-hidden className="mb-7 flex justify-center">
+        <span className="bg-foreground text-background grid size-8 place-items-center rounded-lg text-lg font-bold">
           {APP_NAME.charAt(0)}
         </span>
-        {APP_NAME}
-      </header>
-      <main className="mx-auto flex w-full max-w-90 flex-1 flex-col justify-center gap-6 px-5 pt-6 pb-28">
-        <div className="text-[22px] leading-[1.25] font-semibold">
-          <h1>{title}</h1>
-          <p className="text-muted-foreground">{subtitle}</p>
-        </div>
-        {children}
-      </main>
-    </div>
+      </div>
+      <div className="mb-[30px] text-center text-[22px] leading-[26px] font-semibold">
+        <h1 className="flex justify-center">{title}</h1>
+        <p className="text-muted-foreground/80">{subtitle}</p>
+      </div>
+      <div className="flex flex-col gap-[30px]">{children}</div>
+    </main>
   );
 }
 
@@ -33,8 +27,8 @@ export function AuthSkeleton() {
   return (
     <AuthShell title={<Skeleton className="h-7 w-3/4" />}>
       <div aria-busy className="grid gap-3">
-        <Skeleton className="h-9 w-full" />
-        <Skeleton className="h-9 w-full" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
       </div>
     </AuthShell>
   );
@@ -49,7 +43,7 @@ export function SubmitButton({ disabled, ...props }: ComponentProps<typeof Butto
   return (
     <Button
       type="submit"
-      className="h-9 w-full text-sm"
+      className="h-10 w-full rounded-[8px] text-sm"
       disabled={!hydrated || disabled}
       {...props}
     />

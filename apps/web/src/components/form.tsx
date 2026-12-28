@@ -13,10 +13,12 @@ export function Field({ id, label, hint, error, ...input }: FieldProps) {
   const note = error ?? hint;
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className="text-muted-foreground">
+        {label}
+      </Label>
       <Input
         id={id}
-        className="h-9 px-2.5 text-sm md:text-sm"
+        className="h-10 rounded-[8px] bg-transparent px-4 text-[15px] md:text-[15px]"
         aria-invalid={Boolean(error)}
         aria-describedby={note ? `${id}-note` : undefined}
         {...input}

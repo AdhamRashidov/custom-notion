@@ -25,14 +25,14 @@ type Step = { name: 'email' } | { name: 'password' } | { name: 'code'; reset: bo
 
 const COPY = {
   login: {
-    title: 'Welcome back.',
+    title: 'Your workspace.',
     subtitle: `Log in to your ${APP_NAME} account`,
-    question: 'New here?',
-    link: 'Create an account',
+    question: 'New user?',
+    link: 'Sign up',
     href: '/signup',
   },
   signup: {
-    title: 'Your workspace starts here.',
+    title: 'Your workspace.',
     subtitle: `Create your ${APP_NAME} account`,
     question: 'Already have an account?',
     link: 'Log in',
@@ -56,7 +56,6 @@ export function SignInFlow({ mode, next, googleFailed }: Props) {
     <AuthShell title={copy.title} subtitle={copy.subtitle}>
       {step.name === 'email' && (
         <>
-          <GoogleSection failed={googleFailed} />
           <EmailStep
             initial={email}
             onDone={(value, method) => {
@@ -66,6 +65,7 @@ export function SignInFlow({ mode, next, googleFailed }: Props) {
               );
             }}
           />
+          <GoogleSection failed={googleFailed} />
         </>
       )}
       {step.name === 'password' && (
@@ -83,9 +83,12 @@ export function SignInFlow({ mode, next, googleFailed }: Props) {
           onDone={step.reset ? () => router.replace(withNext('/reset-password', next)) : enter}
         />
       )}
-      <p className="text-muted-foreground text-sm">
+      <p className="text-muted-foreground text-center text-sm">
         {copy.question}{' '}
-        <Link className="text-link hover:underline" href={withNext(copy.href, next)}>
+        <Link
+          className="hover:text-foreground underline underline-offset-2"
+          href={withNext(copy.href, next)}
+        >
           {copy.link}
         </Link>
       </p>
@@ -98,14 +101,16 @@ function GoogleSection({ failed }: { failed?: boolean }) {
   if (!data?.google) return null;
   return (
     <>
-      <Button asChild variant="outline" className="h-9 text-sm">
+      <div className="text-muted-foreground before:bg-border after:bg-border flex items-center gap-3 text-sm before:h-px before:flex-1 after:h-px after:flex-1">
+        or continue with
+      </div>
+      <Button asChild variant="outline" className="h-18 flex-col gap-1.5 rounded-[8px] text-sm">
         {/* API'ga to'liq o'tish kerak: u Google'ga yo'naltiradi */}
         <a href="/api/v1/auth/google">
-          <GoogleLogo /> Continue with Google
+          <GoogleLogo /> Google
         </a>
       </Button>
       {failed && <FormError message="Google sign-in didn't finish. Try again or use your email." />}
-      <hr />
     </>
   );
 }
@@ -166,14 +171,17 @@ function PasswordStep({ email, onEditEmail, onDone, onCodeSent }: PasswordStepPr
     resolver: zodResolver(passwordLoginSchema),
     defaultValues: { email, password: '' },
   });
-  const emailCode = (reset: boolean) =>
+  // Xato faqat oxirgi amalniki bo'lsin
+  const emailCode = (reset: boolean) => {
+    login.reset();
     sendCode.mutate({ email }, { onSuccess: () => onCodeSent(reset) });
+  };
+  const submit = handleSubmit((input) => {
+    sendCode.reset();
+    login.mutate(input, { onSuccess: onDone });
+  });
   return (
-    <form
-      noValidate
-      onSubmit={handleSubmit((input) => login.mutate(input, { onSuccess: onDone }))}
-      className="grid gap-3"
-    >
+    <form noValidate onSubmit={submit} className="grid gap-3">
       <EmailSummary email={email} onEdit={onEditEmail} />
       <HiddenUsername email={email} />
       <Field
