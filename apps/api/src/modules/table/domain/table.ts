@@ -3,6 +3,7 @@ import {
   type AddPropertyInput,
   DEFAULT_STATUSES,
   hasOptions,
+  mergeView,
   type Property,
   type PropertyOption,
   type PropertyType,
@@ -10,6 +11,7 @@ import {
   TITLE_ID,
   type UpdateOptionInput,
   type UpdateViewInput,
+  withoutOption,
 } from '@nova/shared';
 import { NotFoundError, RuleViolationError } from '../../../shared/domain/domain-error.js';
 
@@ -134,10 +136,11 @@ export class Table {
       property,
       property.options.filter((o) => o.id !== optionId),
     );
+    this.view = withoutOption(this.view, optionId);
   }
 
   configureView(changes: UpdateViewInput): void {
-    this.view = this.withKnownProperties({ ...this.view, ...changes });
+    this.view = this.withKnownProperties(mergeView(this.view, changes));
   }
 
   private propertyWithOptions(id: string): Property {

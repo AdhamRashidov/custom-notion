@@ -1,7 +1,7 @@
 'use client';
 
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
-import { useCommitOnLeave } from '@/hooks/use-commit-on-leave';
+import type { KeyboardEvent } from 'react';
+import { useDraft } from '@/hooks/use-draft';
 
 type Props = {
   label: string;
@@ -14,23 +14,7 @@ type Props = {
 
 /** Enter yoki tashqariga bosish saqlaydi, Escape bekor qiladi, Shift+Enter yangi qator ochadi. */
 export function TextEditor({ label, initial, maxLength, inputMode, onSave, onClose }: Props) {
-  const [text, setText] = useState(initial);
-  const saved = useRef(initial);
-  const cancelled = useRef(false);
-
-  useCommitOnLeave(() => {
-    if (cancelled.current || text === saved.current) return;
-    saved.current = text;
-    onSave(text);
-  });
-  // Popover Escape'ni `document` da ushlaydi va maydonni yopadi: undan oldin bilish uchun `window`
-  useEffect(() => {
-    const cancel = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') cancelled.current = true;
-    };
-    window.addEventListener('keydown', cancel, { capture: true });
-    return () => window.removeEventListener('keydown', cancel, { capture: true });
-  }, []);
+  const { text, setText } = useDraft(initial, onSave);
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;

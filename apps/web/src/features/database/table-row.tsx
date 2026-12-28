@@ -19,7 +19,8 @@ type Props = {
   columns: Property[];
   widthOf: (id: string) => number;
   /** Hozirgina yaratilgan qatorning nomi darhol yoziladi */
-  isNew: boolean;
+  isNaming: boolean;
+  onNamed: () => void;
   isOpen: boolean;
   onOpen: () => void;
   marker?: 'before' | 'after';
@@ -32,7 +33,8 @@ export function TableRow({
   row,
   columns,
   widthOf,
-  isNew,
+  isNaming,
+  onNamed,
   isOpen,
   onOpen,
   marker,
@@ -76,7 +78,8 @@ export function TableRow({
             <TitleCell
               page={page}
               wrap={view.wrapped.includes(TITLE_ID)}
-              isNew={isNew}
+              isNaming={isNaming}
+              onNamed={onNamed}
               onOpen={onOpen}
             />
           ) : (
@@ -89,16 +92,20 @@ export function TableRow({
   );
 }
 
-type TitleCellProps = { page: PageDto; wrap: boolean; isNew: boolean; onOpen: () => void };
+type TitleCellProps = { page: PageDto; wrap: boolean; onOpen: () => void } & Pick<
+  Props,
+  'isNaming' | 'onNamed'
+>;
 
-function TitleCell({ page, wrap, isNew, onOpen }: TitleCellProps) {
+function TitleCell({ page, wrap, isNaming, onNamed, onOpen }: TitleCellProps) {
   const { edit, save } = useUpdatePage(page);
   const label = `Name of ${pageTitle(page)}`;
   return (
     <div className="group/title relative">
       <EditableCell
         label={label}
-        defaultOpen={isNew}
+        defaultOpen={isNaming}
+        onClose={onNamed}
         display={
           <span className="flex min-w-0 gap-1.5">
             {page.icon && <PageIcon page={page} />}

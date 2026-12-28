@@ -16,7 +16,7 @@ import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useCommitOnLeave } from '@/hooks/use-commit-on-leave';
+import { useDraft } from '@/hooks/use-draft';
 import { useDatabaseContext } from './database-context';
 import { PropertyPicker } from './property-picker';
 import { PropertyIcon } from './property-types';
@@ -132,18 +132,15 @@ function SubPanel({ title, onBack, children }: SubPanelProps) {
 
 function ViewName() {
   const { view, actions } = useDatabaseContext();
-  const [name, setName] = useState(view.name);
-  const save = () => {
-    const next = name.trim();
-    if (next && next !== view.name) actions.configureView({ name: next });
-  };
-  useCommitOnLeave(save);
+  const { text, setText, save } = useDraft(view.name, (name) => {
+    if (name.trim()) actions.configureView({ name: name.trim() });
+  });
   return (
     <Input
       aria-label="View name"
       maxLength={80}
-      value={name}
-      onChange={(event) => setName(event.target.value)}
+      value={text}
+      onChange={(event) => setText(event.target.value)}
       onBlur={save}
       onKeyDown={(event) => event.key === 'Enter' && save()}
     />

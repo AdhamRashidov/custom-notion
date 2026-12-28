@@ -5,7 +5,7 @@ import type { DateValue, PropertyValue } from '@nova/shared';
 import type { ReactNode } from 'react';
 import { DayPicker } from 'react-day-picker';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DateInput } from './date-input';
 import { dayOf, hasTime, parseLocal, toLocalDay } from './dates';
 
 const DEFAULT_TIME = '09:00';
@@ -36,7 +36,7 @@ export function DateEditor({ value, onChange }: Props) {
     onChange(next);
   };
   const setDay = (part: 'start' | 'end', day: string) =>
-    day && save({ [part]: withTime(day, date?.[part]) });
+    save({ [part]: withTime(day, date?.[part]) });
 
   const toggleTime = () => {
     if (!date) return;
@@ -58,21 +58,18 @@ export function DateEditor({ value, onChange }: Props) {
         if (part === 'end' && !current) return null;
         return (
           <div key={part} className="flex gap-1">
-            <Input
-              type="date"
-              aria-label={label}
+            <DateInput
+              label={label}
               value={current ? dayOf(current) : ''}
-              onChange={(event) => setDay(part, event.target.value)}
+              onCommit={(day) => setDay(part, day)}
             />
             {current && time !== null && (
-              <Input
+              <DateInput
                 type="time"
-                aria-label={`${label} time`}
+                label={`${label} time`}
                 className="w-28"
                 value={current.slice(11)}
-                onChange={(event) =>
-                  event.target.value && save({ [part]: `${dayOf(current)}T${event.target.value}` })
-                }
+                onCommit={(clock) => save({ [part]: `${dayOf(current)}T${clock}` })}
               />
             )}
           </div>

@@ -200,6 +200,22 @@ describe('database', () => {
     });
   });
 
+  it("o'chirilgan variant filtrdan ham chiqadi; kengliklar bir-birini bosmaydi", async () => {
+    const { user, path, add, read } = await setup();
+    const { id } = await add('select');
+    const optionId = randomUUID();
+    const property = `${path}/properties/${id}`;
+    await user.call('post', `${property}/options`, { id: optionId, name: 'Bir', color: 'gray' });
+    const filter = { id: randomUUID(), propertyId: id, operator: 'is', value: [optionId] };
+    await user.call('patch', `${path}/view`, { filters: [filter], widths: { title: 300 } });
+    await user.call('patch', `${path}/view`, { widths: { [id]: 120 } });
+    await user.call('delete', `${property}/options/${optionId}`);
+    expect((await read()).view).toMatchObject({
+      filters: [{ ...filter, value: [] }],
+      widths: { title: 300, [id]: 120 },
+    });
+  });
+
   it("begona kira olmaydi, trash'dagi database o'zgarmaydi, tiklansa hammasi joyida", async () => {
     const { user, page, path, add, row, set, read } = await setup();
     const { id: pid } = await add('text');

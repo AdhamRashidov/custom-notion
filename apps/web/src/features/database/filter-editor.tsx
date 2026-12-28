@@ -2,11 +2,11 @@
 
 import { type Filter, hasOptions, type Property } from '@nova/shared';
 import { Check, Trash2 } from 'lucide-react';
-import { useState } from 'react';
 import { SelectField } from '@/components/select-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useCommitOnLeave } from '@/hooks/use-commit-on-leave';
+import { useDraft } from '@/hooks/use-draft';
+import { DateInput } from './date-input';
 import { RELATIVE_DATES, type RelativeDate } from './dates';
 import { defaultFilterValue, needsValue, OPERATORS } from './operators';
 import { OptionPill } from './option-pill';
@@ -120,29 +120,18 @@ function FilterValue({ filter: { operator, value }, property, onChange }: ValueP
   if (['date', 'created_time', 'last_edited_time'].includes(property.type)) {
     if (operator !== 'is_between') {
       return (
-        <Input
-          type="date"
-          aria-label="Date"
+        <DateInput
+          label="Date"
           value={typeof value === 'string' ? value : ''}
-          onChange={(event) => onChange(event.target.value || null)}
+          onCommit={onChange}
         />
       );
     }
     const [from = '', to = ''] = Array.isArray(value) ? value : [];
     return (
       <div className="flex gap-1">
-        <Input
-          type="date"
-          aria-label="From"
-          value={from}
-          onChange={(event) => onChange([event.target.value, to])}
-        />
-        <Input
-          type="date"
-          aria-label="To"
-          value={to}
-          onChange={(event) => onChange([from, event.target.value])}
-        />
+        <DateInput label="From" value={from} onCommit={(day) => onChange([day, to])} />
+        <DateInput label="To" value={to} onCommit={(day) => onChange([from, day])} />
       </div>
     );
   }
@@ -163,14 +152,9 @@ type TextValueProps = {
 
 /** Har harfda emas, Enter bosilganda yoki maydondan chiqilganda qo'llanadi. */
 function TextValue({ numeric, initial, onChange }: TextValueProps) {
-  const [text, setText] = useState(initial);
-  const [applied, setApplied] = useState(initial);
-  const apply = () => {
-    if (text === applied) return;
-    setApplied(text);
-    onChange(!text ? null : numeric ? Number(text) : text);
-  };
-  useCommitOnLeave(apply);
+  const { text, setText, save } = useDraft(initial, (next) =>
+    onChange(!next ? null : numeric ? Number(next) : next),
+  );
   return (
     <Input
       autoFocus
@@ -181,8 +165,8 @@ function TextValue({ numeric, initial, onChange }: TextValueProps) {
       maxLength={500}
       value={text}
       onChange={(event) => setText(event.target.value)}
-      onBlur={apply}
-      onKeyDown={(event) => event.key === 'Enter' && apply()}
+      onBlur={save}
+      onKeyDown={(event) => event.key === 'Enter' && save()}
     />
   );
 }

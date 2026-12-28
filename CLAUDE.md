@@ -56,6 +56,7 @@ Buyruqlar va tuzilma: [README.md](README.md). Nima quriladi, nima yo'q: [docs/SC
   savoli ham shundan foydalanadi. Qiymat doim `cellValue()` orqali o'qiladi: o'chirilgan variantlarni shu tashlaydi.
 - Filtr, saralash va qidiruv brauzerda, sof funksiyalarda: `features/database/query.ts` (testi yonida). Sanalar mahalliy matn.
 - Kataklar va ko'rinish `useDatabaseActions` orqali o'zgaradi: darhol ko'rinadi, serverga bitta navbatda boradi.
+- Darhol saqlanadigan matn maydonlari `useDraft` orqali: Escape bekor qiladi, maydon yoki sahifa yopilsa saqlanadi.
 - Menyudan maydon yoki oyna ochadigan ish `useAfterClose` orqali, aks holda yopilayotgan menyu fokusni tortib oladi.
 
 ## Web

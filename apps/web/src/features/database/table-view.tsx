@@ -39,10 +39,14 @@ function moveFocus(event: KeyboardEvent<HTMLElement>) {
   next?.querySelector<HTMLElement>('[data-cell]')?.focus();
 }
 
+/** Hozirgina yaratilgan qator; `isNaming`: nomi hali yozilyapti */
+export type NewRow = { id: string; isNaming: boolean };
+
 type Props = {
   workspaceId: string;
   rows: Row[];
-  newRowId: string | null;
+  newRow: NewRow | null;
+  onRowNamed: () => void;
   openRowId: string | null;
   onOpenRow: (id: string) => void;
   onFilterAdded: (filterId: string) => void;
@@ -52,7 +56,8 @@ type Props = {
 export function TableView({
   workspaceId,
   rows,
-  newRowId,
+  newRow,
+  onRowNamed,
   openRowId,
   onOpenRow,
   onFilterAdded,
@@ -63,7 +68,7 @@ export function TableView({
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [resizing, setResizing] = useState<{ id: string; width: number } | null>(null);
   // Yangi qator chegaradan pastda bo'lsa ham ko'rinadi: hozir uning nomi yoziladi
-  const shown = rows.filter((row, index) => index < limit || row.page.id === newRowId);
+  const shown = rows.filter((row, index) => index < limit || row.page.id === newRow?.id);
   const columns = [TITLE_PROPERTY, ...properties.filter((p) => !view.hidden.includes(p.id))];
 
   const widthOf = (id: string) => {
@@ -72,7 +77,7 @@ export function TableView({
   };
   const resize = (id: string) => (width: number, done: boolean) => {
     setResizing(done ? null : { id, width });
-    if (done) actions.configureView({ widths: { ...view.widths, [id]: width } });
+    if (done) actions.configureView({ widths: { [id]: width } });
   };
   const { handleProps, rowProps, markerOf } = useRowDrag(
     shown.map((row) => row.page.id),
@@ -115,7 +120,8 @@ export function TableView({
             row={row}
             columns={columns}
             widthOf={widthOf}
-            isNew={newRowId === row.page.id}
+            isNaming={newRow?.id === row.page.id && newRow.isNaming}
+            onNamed={onRowNamed}
             isOpen={openRowId === row.page.id}
             onOpen={() => onOpenRow(row.page.id)}
             marker={markerOf(row.page.id)}

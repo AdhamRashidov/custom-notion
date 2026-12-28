@@ -140,10 +140,12 @@ type Query = {
   view: TableView;
   search: string;
   today: string;
+  /** Filtrga tushmasa ham ko'rinadigan (hozirgina yaratilgan) qator */
+  keepId?: string;
 };
 
 /** Ko'rinishning filtri, qidiruv va saralash. Saralash bo'lmasa qatorlar o'z tartibida qoladi. */
-export function queryRows({ rows, properties, view, search, today }: Query): Row[] {
+export function queryRows({ rows, properties, view, search, today, keepId }: Query): Row[] {
   const filters = view.filters.filter(isActive).flatMap((filter) => {
     const property = findProperty(properties, filter.propertyId);
     return property ? [{ filter, property }] : [];
@@ -161,8 +163,9 @@ export function queryRows({ rows, properties, view, search, today }: Query): Row
   return rows
     .filter(
       (row) =>
-        filters.every(({ filter, property }) => matches(filter, property, row, today)) &&
-        found(row),
+        row.page.id === keepId ||
+        (filters.every(({ filter, property }) => matches(filter, property, row, today)) &&
+          found(row)),
     )
     .sort((a, b) => {
       for (const compare of comparers) {

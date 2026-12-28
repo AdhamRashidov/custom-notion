@@ -29,6 +29,7 @@ type CellProps = {
   editor: (close: () => void) => ReactNode;
   editorClassName?: string;
   defaultOpen?: boolean;
+  onClose?: () => void;
 };
 
 /**
@@ -41,9 +42,14 @@ export function EditableCell({
   editor,
   editorClassName,
   defaultOpen = false,
+  onClose,
 }: CellProps) {
   const [open, setOpen] = useState(defaultOpen);
   const cell = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(false);
+    onClose?.();
+  };
   return (
     <>
       <button
@@ -59,7 +65,7 @@ export function EditableCell({
         {display}
       </button>
       {open && (
-        <Popover open onOpenChange={setOpen}>
+        <Popover open onOpenChange={close}>
           <PopoverAnchor virtualRef={cell as RefObject<HTMLButtonElement>} />
           <PopoverContent
             align="start"
@@ -70,7 +76,7 @@ export function EditableCell({
               cell.current?.focus();
             }}
           >
-            {editor(() => setOpen(false))}
+            {editor(close)}
           </PopoverContent>
         </Popover>
       )}
@@ -105,9 +111,14 @@ export function PropertyCell({ property, row, wrap = false }: Props) {
     return <CheckboxCell label={label} checked={value === true} onChange={save} />;
 
   const display = <ValueDisplay property={property} value={value} wrap={wrap} />;
-  if (isComputed(property.type))
-    return <div className={cn(CELL, 'hover:bg-transparent')}>{display}</div>;
-
+  if (isComputed(property.type)) {
+    // Tahrirlanmaydi, lekin strelkalar undan ham o'tadi
+    return (
+      <div data-cell tabIndex={0} aria-label={label} className={cn(CELL, 'hover:bg-transparent')}>
+        {display}
+      </div>
+    );
+  }
   if (hasOptions(property.type) || property.type === 'date') {
     return (
       <EditableCell

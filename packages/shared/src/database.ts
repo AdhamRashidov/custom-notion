@@ -187,6 +187,23 @@ export type TableView = z.infer<typeof viewSchema>;
 export const updateViewSchema = viewSchema.partial();
 export type UpdateViewInput = z.infer<typeof updateViewSchema>;
 
+/** Ustun kengligi bittalab yoziladi, qolgan sozlamalar butunligicha almashadi. */
+export const mergeView = (view: TableView, changes: UpdateViewInput): TableView => ({
+  ...view,
+  ...changes,
+  widths: { ...view.widths, ...changes.widths },
+});
+
+/** O'chirilgan variant filtrda qolsa, u hamma qatorni yashirib qo'yadi. */
+export const withoutOption = (view: TableView, optionId: string): TableView => ({
+  ...view,
+  filters: view.filters.map((filter) =>
+    Array.isArray(filter.value)
+      ? { ...filter, value: filter.value.filter((id) => id !== optionId) }
+      : filter,
+  ),
+});
+
 export type DatabaseSchemaDto = { properties: Property[]; view: TableView };
 /** Qatorlar oddiy sahifa: sarlavhasi va tartibi sahifalar ro'yxatida, bu yerda faqat qiymatlari. */
 export type DatabaseDto = DatabaseSchemaDto & { values: Record<string, RowValues> };

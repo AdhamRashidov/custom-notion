@@ -16,7 +16,7 @@ import { PropertyPicker } from './property-picker';
 import { queryRows, valuesForNewRow } from './query';
 import { RowPeek } from './row-peek';
 import { TITLE_PROPERTY } from './rows';
-import { TableView } from './table-view';
+import { type NewRow, TableView } from './table-view';
 import { useCreateRow, useDatabase } from './use-database';
 import { ViewSettings } from './view-settings';
 
@@ -52,11 +52,20 @@ function DatabaseContent({ page, pages }: Props) {
   const [search, setSearch] = useState<string | null>(null);
   const [openChip, setOpenChip] = useState<string | null>(null);
   const [openRowId, setOpenRowId] = useState<string | null>(null);
-  const [newRowId, setNewRowId] = useState<string | null>(null);
-  const create = useCreateRow(page, (row) => setNewRowId(row.id));
+  const [newRow, setNewRow] = useState<(NewRow & { query: string }) | null>(null);
+  // Yangi qator filtrga tushmasa ham ko'rinib turadi, filtr yoki qidiruv o'zgarguncha
+  const query = JSON.stringify([search, view.filters]);
+  const create = useCreateRow(page, ({ id }) => setNewRow({ id, isNaming: true, query }));
 
   const today = toLocalDay(new Date());
-  const visible = queryRows({ rows, properties, view, search: search ?? '', today });
+  const visible = queryRows({
+    rows,
+    properties,
+    view,
+    search: search ?? '',
+    today,
+    keepId: newRow?.query === query ? newRow.id : undefined,
+  });
   const openRow = rows.find((row) => row.page.id === openRowId)?.page;
 
   const addRow = (atStart: boolean) => {
@@ -112,7 +121,11 @@ function DatabaseContent({ page, pages }: Props) {
                 className="w-40"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                onKeyDown={(event) => event.key === 'Escape' && setSearch(null)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape') return;
+                  event.preventDefault(); // yon oyna ochiq qoladi
+                  setSearch(null);
+                }}
               />
               <Button
                 variant="ghost"
@@ -134,7 +147,8 @@ function DatabaseContent({ page, pages }: Props) {
           <TableView
             workspaceId={page.workspaceId}
             rows={visible}
-            newRowId={newRowId}
+            newRow={newRow}
+            onRowNamed={() => setNewRow((row) => row && { ...row, isNaming: false })}
             openRowId={openRow?.id ?? null}
             onOpenRow={setOpenRowId}
             onFilterAdded={setOpenChip}

@@ -2,11 +2,10 @@
 
 import { OPTION_COLORS, type Property, type PropertyOption } from '@nova/shared';
 import { ArrowLeft, Check, Trash2 } from 'lucide-react';
-import { useState } from 'react';
 import { SelectField } from '@/components/select-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useCommitOnLeave } from '@/hooks/use-commit-on-leave';
+import { useDraft } from '@/hooks/use-draft';
 import { useDatabaseContext } from './database-context';
 import { STATUS_GROUP_LABELS } from './option-picker';
 import { optionBackground } from './option-pill';
@@ -15,14 +14,11 @@ type Props = { property: Property; option: PropertyOption; onBack: () => void };
 
 export function OptionEditor({ property, option, onBack }: Props) {
   const { actions } = useDatabaseContext();
-  const [name, setName] = useState(option.name);
   const update = (changes: Partial<PropertyOption>) =>
     actions.updateOption(property.id, option.id, changes);
-  const rename = () => {
-    const next = name.trim();
-    if (next && next !== option.name) update({ name: next });
-  };
-  useCommitOnLeave(rename);
+  const { text, setText, discard } = useDraft(option.name, (name) => {
+    if (name.trim()) update({ name: name.trim() });
+  });
 
   return (
     <div className="space-y-2 p-2">
@@ -34,8 +30,8 @@ export function OptionEditor({ property, option, onBack }: Props) {
           autoFocus
           aria-label="Option name"
           maxLength={80}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => event.key === 'Enter' && onBack()}
         />
       </div>
@@ -68,7 +64,7 @@ export function OptionEditor({ property, option, onBack }: Props) {
         className="text-destructive w-full justify-start"
         disabled={property.type === 'status' && property.options.length === 1}
         onClick={() => {
-          setName(option.name);
+          discard();
           onBack();
           actions.removeOption(property.id, option.id);
         }}

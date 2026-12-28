@@ -4,7 +4,7 @@ import { COLUMN_WIDTH, type Property, TITLE_ID } from '@nova/shared';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { type PointerEvent, useState } from 'react';
 import { Input } from '@/components/ui/input';
-import { useCommitOnLeave } from '@/hooks/use-commit-on-leave';
+import { useDraft } from '@/hooks/use-draft';
 import { useDatabaseContext } from './database-context';
 import { PropertyMenu } from './property-menu';
 import { PropertyIcon } from './property-types';
@@ -88,24 +88,25 @@ function ResizeHandle({ name, onResize }: { name: string; onResize: Props['onRes
 
 function RenameProperty({ property, onDone }: { property: Property; onDone: () => void }) {
   const { actions } = useDatabaseContext();
-  const [name, setName] = useState(property.name);
-  useCommitOnLeave(() => {
-    const next = name.trim();
-    if (next && next !== property.name) actions.renameProperty(property.id, next);
+  const { text, setText } = useDraft(property.name, (name) => {
+    if (name.trim()) actions.renameProperty(property.id, name.trim());
   });
   return (
     <Input
       autoFocus
       aria-label="Property name"
       maxLength={80}
-      value={name}
+      value={text}
       className="h-full rounded-none"
       onFocus={(event) => event.target.select()}
-      onChange={(event) => setName(event.target.value)}
+      onChange={(event) => setText(event.target.value)}
       onBlur={onDone}
       onKeyDown={(event) => {
         if (event.key === 'Enter' && !event.nativeEvent.isComposing) onDone();
-        if (event.key === 'Escape') setName(property.name);
+        if (event.key === 'Escape') {
+          event.preventDefault(); // yon oyna ochiq qoladi
+          onDone();
+        }
       }}
     />
   );

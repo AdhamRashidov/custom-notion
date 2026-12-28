@@ -1,19 +1,22 @@
-import type {
-  AddPropertyInput,
-  CreateRowInput,
-  DatabaseDto,
-  PageDto,
-  Property,
-  PropertyOption,
-  PropertyType,
-  PropertyValue,
-  UpdateOptionInput,
-  UpdateViewInput,
+import {
+  type AddPropertyInput,
+  type CreateRowInput,
+  type DatabaseDto,
+  type PageDto,
+  type Property,
+  type PropertyOption,
+  type PropertyType,
+  type PropertyValue,
+  type UpdateOptionInput,
+  type UpdateViewInput,
+  mergeView,
+  withoutOption,
 } from '@nova/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { addCachedPage, patchCachedPage } from '@/features/pages/use-pages';
-import { api } from '@/lib/api-client';
+import { useUnsavedWarning } from '@/hooks/use-unsaved-warning';
+import { api, ApiError } from '@/lib/api-client';
 
 const databaseKey = (id: string) => ['database', id];
 
@@ -21,6 +24,8 @@ export function useDatabase(id: string) {
   return useQuery({
     queryKey: databaseKey(id),
     queryFn: () => api<DatabaseDto>('GET', `/databases/${id}`),
+    // Ko'rinish butunligicha yoziladi: boshqa oynadagi o'zgarish qaytilganda darhol olinadi
+    staleTime: 0,
   });
 }
 
@@ -47,9 +52,13 @@ type Change = {
   body?: unknown;
   /** Javobni kutmasdan ekranda ko'rsatiladigan natija */
   apply?: (db: DatabaseDto) => DatabaseDto;
+  /** Nima o'zgaryapti: shu joyning yangi o'zgarishi eski "Retry" ni bekor qiladi */
+  target?: string;
   /** Qiymati o'zgargan qator */
   row?: PageDto;
 };
+
+const targetOf = ({ method, path, target }: Change) => target ?? `${method} ${path}`;
 
 const mapProperty = (db: DatabaseDto, id: string, change: (p: Property) => Property) => ({
   ...db,
@@ -90,7 +99,9 @@ export function useDatabaseActions(databaseId: string) {
     scope: { id: mutationKey.join() },
     meta: { inlineError: true },
     mutationFn: ({ method, path, body }: Change) => api<unknown>(method, path, body),
-    onMutate: async ({ apply }) => {
+    onMutate: async (change) => {
+      const { apply } = change;
+      toast.dismiss(targetOf(change));
       if (!apply) return;
       await client.cancelQueries({ queryKey });
       client.setQueryData<DatabaseDto>(queryKey, (db) => db && apply(db));
@@ -98,12 +109,21 @@ export function useDatabaseActions(databaseId: string) {
     onSuccess: async (result, { row }) => {
       if (row) await patchCachedPage(client, row, { updatedAt: (result as PageDto).updatedAt });
     },
-    onError: (error, change) =>
-      toast.error(error.message, { action: { label: 'Retry', onClick: () => mutate(change) } }),
+    onError: (error, change) => {
+      const isTemporary = error instanceof ApiError && error.code === 'INTERNAL';
+      if (!isTemporary) return toast.error(error.message);
+      toast.error(error.message, {
+        id: targetOf(change),
+        duration: Infinity,
+        action: { label: 'Retry', onClick: () => mutate(change) },
+      });
+    },
     onSettled: () => {
       if (client.isMutating({ mutationKey }) === 1) void client.invalidateQueries({ queryKey });
     },
   });
+
+  useUnsavedWarning(() => client.isMutating({ mutationKey }) > 0);
 
   const properties = `/databases/${databaseId}/properties`;
   const optionsOf = (propertyId: string) => `${properties}/${propertyId}/options`;
@@ -114,6 +134,7 @@ export function useDatabaseActions(databaseId: string) {
         method: 'PUT',
         path: `/pages/${row.id}/value`,
         body: { propertyId, value },
+        target: `${row.id}:${propertyId}`,
         apply: (db) => withValue(db, row.id, propertyId, value),
         row,
       }),
@@ -163,18 +184,21 @@ export function useDatabaseActions(databaseId: string) {
       mutate({
         method: 'DELETE',
         path: `${optionsOf(propertyId)}/${optionId}`,
-        apply: (db) =>
-          mapProperty(db, propertyId, (p) => ({
+        apply: (db) => ({
+          ...mapProperty(db, propertyId, (p) => ({
             ...p,
             options: p.options.filter((o) => o.id !== optionId),
           })),
+          view: withoutOption(db.view, optionId),
+        }),
       }),
     configureView: (changes: UpdateViewInput) =>
       mutate({
         method: 'PATCH',
         path: `/databases/${databaseId}/view`,
         body: changes,
-        apply: (db) => ({ ...db, view: { ...db.view, ...changes } }),
+        target: `${databaseId}:${Object.keys(changes).join()}`,
+        apply: (db) => ({ ...db, view: mergeView(db.view, changes) }),
       }),
   };
 }
