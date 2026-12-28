@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react';
+import { PasswordInput } from '@/components/password-input';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -9,15 +10,17 @@ type FieldProps = ComponentProps<typeof Input> & {
   error?: string;
 };
 
-export function Field({ id, label, hint, error, ...input }: FieldProps) {
+export function Field({ id, label, hint, error, type, ...input }: FieldProps) {
   const note = error ?? hint;
+  const Control = type === 'password' ? PasswordInput : Input;
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={id} className="text-muted-foreground">
         {label}
       </Label>
-      <Input
+      <Control
         id={id}
+        type={type}
         className="h-10 rounded-[8px] bg-transparent px-4 text-[15px] md:text-[15px]"
         aria-invalid={Boolean(error)}
         aria-describedby={note ? `${id}-note` : undefined}
