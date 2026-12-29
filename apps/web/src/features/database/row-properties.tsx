@@ -18,14 +18,14 @@ export function RowProperties({ page, database, pages }: Props) {
   if (!data && error) return <ErrorState error={error} onRetry={() => void refetch()} />;
   if (!data) return <Skeleton aria-busy className="my-3 h-9 w-full" />;
   return (
-    <DatabaseProvider databaseId={database.id} database={data} pages={pages}>
+    <DatabaseProvider page={database} data={data} pages={pages}>
       <PropertyList pageId={page.id} />
     </DatabaseProvider>
   );
 }
 
 function PropertyList({ pageId }: { pageId: string }) {
-  const { properties, rows } = useDatabaseContext();
+  const { properties, rows, canEdit } = useDatabaseContext();
   const row = rows.find((r) => r.page.id === pageId);
   if (!row) return null;
   return (
@@ -43,14 +43,16 @@ function PropertyList({ pageId }: { pageId: string }) {
           </div>
         ))}
       </dl>
-      <AddProperty>
-        <button
-          type="button"
-          className="text-muted-foreground hover:bg-accent flex h-8 items-center gap-1.5 rounded-md pr-2 text-sm"
-        >
-          <Plus className="size-4" /> Add a property
-        </button>
-      </AddProperty>
+      {canEdit && (
+        <AddProperty>
+          <button
+            type="button"
+            className="text-muted-foreground hover:bg-accent flex h-8 items-center gap-1.5 rounded-md pr-2 text-sm"
+          >
+            <Plus className="size-4" /> Add a property
+          </button>
+        </AddProperty>
+      )}
     </div>
   );
 }

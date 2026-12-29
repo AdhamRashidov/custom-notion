@@ -6,11 +6,12 @@ import type { ComponentProps } from 'react';
 import { Button } from '@/components/ui/button';
 import { PageActions } from '@/features/pages/page-actions';
 import { PageIcon } from '@/features/pages/page-icon';
+import { canRename } from '@/features/pages/page-permissions';
 import { pageTitle } from '@/features/pages/page-tree';
 import { useUpdatePage } from '@/features/pages/use-pages';
 import { cn } from '@/lib/utils';
 import { useDatabaseContext } from './database-context';
-import { EditableCell, PropertyCell } from './property-cell';
+import { EditableCell, PropertyCell, ReadOnlyCell } from './property-cell';
 import type { Row } from './rows';
 import { TextEditor } from './text-editor';
 
@@ -100,39 +101,44 @@ type TitleCellProps = { page: PageDto; wrap: boolean; onOpen: () => void } & Pic
 function TitleCell({ page, wrap, isNaming, onNamed, onOpen }: TitleCellProps) {
   const { edit, save } = useUpdatePage(page);
   const label = `Name of ${pageTitle(page)}`;
+  const name = (
+    <span className="flex min-w-0 gap-1.5">
+      {page.icon && <PageIcon page={page} />}
+      <span
+        className={cn(
+          'font-medium',
+          wrap ? 'break-words' : 'truncate',
+          !page.title && 'opacity-40',
+        )}
+      >
+        {pageTitle(page)}
+      </span>
+    </span>
+  );
   return (
     <div className="group/title relative">
-      <EditableCell
-        label={label}
-        defaultOpen={isNaming}
-        onClose={onNamed}
-        display={
-          <span className="flex min-w-0 gap-1.5">
-            {page.icon && <PageIcon page={page} />}
-            <span
-              className={cn(
-                'font-medium',
-                wrap ? 'break-words' : 'truncate',
-                !page.title && 'opacity-40',
-              )}
-            >
-              {pageTitle(page)}
-            </span>
-          </span>
-        }
-        editor={(close) => (
-          <TextEditor
-            label={label}
-            initial={page.title}
-            maxLength={PAGE_TITLE_MAX}
-            onClose={close}
-            onSave={(title) => {
-              edit({ title: title.replaceAll('\n', ' ') });
-              save();
-            }}
-          />
-        )}
-      />
+      {canRename(page) ? (
+        <EditableCell
+          label={label}
+          defaultOpen={isNaming}
+          onClose={onNamed}
+          display={name}
+          editor={(close) => (
+            <TextEditor
+              label={label}
+              initial={page.title}
+              maxLength={PAGE_TITLE_MAX}
+              onClose={close}
+              onSave={(title) => {
+                edit({ title: title.replaceAll('\n', ' ') });
+                save();
+              }}
+            />
+          )}
+        />
+      ) : (
+        <ReadOnlyCell label={label}>{name}</ReadOnlyCell>
+      )}
       <span className="absolute top-1.5 right-1.5 flex gap-1 opacity-0 group-focus-within/title:opacity-100 group-hover/row:opacity-100 has-aria-expanded:opacity-100 [@media(hover:none)]:opacity-100">
         <Button
           variant="outline"

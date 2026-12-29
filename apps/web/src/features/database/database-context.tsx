@@ -2,10 +2,13 @@
 
 import type { DatabaseDto, PageDto } from '@nova/shared';
 import { createContext, type ReactNode, useContext } from 'react';
+import { can } from '@/features/pages/page-permissions';
 import type { Row } from './rows';
 import { type DatabaseActions, useDatabaseActions } from './use-database';
 
 type DatabaseContext = Pick<DatabaseDto, 'properties' | 'view'> & {
+  /** Ustunlar, variantlar va ko'rinishni o'zgartira oladi */
+  canEdit: boolean;
   /** Filtrlanmagan barcha qatorlar */
   rows: Row[];
   actions: DatabaseActions;
@@ -13,15 +16,22 @@ type DatabaseContext = Pick<DatabaseDto, 'properties' | 'view'> & {
 
 const Context = createContext<DatabaseContext | null>(null);
 
-type Props = { databaseId: string; database: DatabaseDto; pages: PageDto[]; children: ReactNode };
+type Props = {
+  /** Database sahifasi va uning ma'lumoti */
+  page: PageDto;
+  data: DatabaseDto;
+  pages: PageDto[];
+  children: ReactNode;
+};
 
-export function DatabaseProvider({ databaseId, database, pages, children }: Props) {
-  const actions = useDatabaseActions(databaseId);
-  const { properties, view, values } = database;
+export function DatabaseProvider({ page: database, data, pages, children }: Props) {
+  const actions = useDatabaseActions(database.id);
+  const { properties, view, values } = data;
   const rows = pages
-    .filter((page) => page.parentId === databaseId)
+    .filter((page) => page.parentId === database.id)
     .map((page) => ({ page, values: values[page.id] ?? {} }));
-  return <Context value={{ properties, view, rows, actions }}>{children}</Context>;
+  const canEdit = can(database, 'edit');
+  return <Context value={{ properties, view, rows, actions, canEdit }}>{children}</Context>;
 }
 
 export function useDatabaseContext(): DatabaseContext {

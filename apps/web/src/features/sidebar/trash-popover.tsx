@@ -1,5 +1,6 @@
 'use client';
 
+import { allows } from '@nova/shared';
 import { Trash2, Undo2 } from 'lucide-react';
 import Link from 'next/link';
 import { type ReactNode, useState } from 'react';
@@ -70,15 +71,17 @@ export function TrashPopover({ workspaceId, children }: Props) {
               >
                 <Undo2 />
               </Button>
-              <DeletePageDialog page={page}>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Delete ${pageTitle(page)} permanently`}
-                >
-                  <Trash2 />
-                </Button>
-              </DeletePageDialog>
+              {allows(page.access, 'full') && (
+                <DeletePageDialog page={page}>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Delete ${pageTitle(page)} permanently`}
+                  >
+                    <Trash2 />
+                  </Button>
+                </DeletePageDialog>
+              )}
             </li>
           ))}
         </ul>

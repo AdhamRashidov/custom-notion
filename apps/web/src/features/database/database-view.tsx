@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/features/pages/page-header';
+import { can } from '@/features/pages/page-permissions';
 import { DatabaseProvider, useDatabaseContext } from './database-context';
 import { toLocalDay } from './dates';
 import { FilterBar, SORT_CHIP } from './filter-bar';
@@ -41,14 +42,15 @@ export function DatabaseView({ page, pages }: Props) {
     );
   }
   return (
-    <DatabaseProvider databaseId={page.id} database={data} pages={pages}>
+    <DatabaseProvider page={page} data={data} pages={pages}>
       <DatabaseContent page={page} pages={pages} />
     </DatabaseProvider>
   );
 }
 
 function DatabaseContent({ page, pages }: Props) {
-  const { properties, view, rows, actions } = useDatabaseContext();
+  const { properties, view, rows, actions, canEdit } = useDatabaseContext();
+  const canAddRow = can(page, 'content');
   const [search, setSearch] = useState<string | null>(null);
   const [openChip, setOpenChip] = useState<string | null>(null);
   const [openRowId, setOpenRowId] = useState<string | null>(null);
@@ -89,25 +91,31 @@ function DatabaseContent({ page, pages }: Props) {
             <span className="truncate">{view.name}</span>
           </h2>
           <span className="flex-1" />
-          <PropertyPicker title="Filter by" properties={columns} onPick={addFilter}>
-            <Button variant="ghost" size="icon" aria-label="Filter">
-              <ListFilter className={view.filters.length ? 'text-primary' : ''} />
-            </Button>
-          </PropertyPicker>
-          <PropertyPicker
-            title="Sort by"
-            properties={columns.filter(({ id }) => !view.sorts.some((s) => s.propertyId === id))}
-            onPick={({ id }) => {
-              actions.configureView({
-                sorts: [...view.sorts, { propertyId: id, direction: 'ascending' }],
-              });
-              setOpenChip(SORT_CHIP);
-            }}
-          >
-            <Button variant="ghost" size="icon" aria-label="Sort">
-              <ArrowUpDown className={view.sorts.length ? 'text-primary' : ''} />
-            </Button>
-          </PropertyPicker>
+          {canEdit && (
+            <>
+              <PropertyPicker title="Filter by" properties={columns} onPick={addFilter}>
+                <Button variant="ghost" size="icon" aria-label="Filter">
+                  <ListFilter className={view.filters.length ? 'text-primary' : ''} />
+                </Button>
+              </PropertyPicker>
+              <PropertyPicker
+                title="Sort by"
+                properties={columns.filter(
+                  ({ id }) => !view.sorts.some((s) => s.propertyId === id),
+                )}
+                onPick={({ id }) => {
+                  actions.configureView({
+                    sorts: [...view.sorts, { propertyId: id, direction: 'ascending' }],
+                  });
+                  setOpenChip(SORT_CHIP);
+                }}
+              >
+                <Button variant="ghost" size="icon" aria-label="Sort">
+                  <ArrowUpDown className={view.sorts.length ? 'text-primary' : ''} />
+                </Button>
+              </PropertyPicker>
+            </>
+          )}
           {search === null ? (
             <Button variant="ghost" size="icon" aria-label="Search" onClick={() => setSearch('')}>
               <Search />
@@ -137,12 +145,16 @@ function DatabaseContent({ page, pages }: Props) {
               </Button>
             </span>
           )}
-          <ViewSettings onAddFilter={addFilter} />
-          <Button disabled={create.isPending} onClick={() => addRow(true)}>
-            New
-          </Button>
+          {canEdit && <ViewSettings onAddFilter={addFilter} />}
+          {canAddRow && (
+            <Button disabled={create.isPending} onClick={() => addRow(true)}>
+              New
+            </Button>
+          )}
         </div>
-        <FilterBar openChip={openChip} onOpenChip={setOpenChip} onAddFilter={addFilter} />
+        {canEdit && (
+          <FilterBar openChip={openChip} onOpenChip={setOpenChip} onAddFilter={addFilter} />
+        )}
         <div className="mt-2">
           <TableView
             workspaceId={page.workspaceId}
@@ -152,13 +164,13 @@ function DatabaseContent({ page, pages }: Props) {
             openRowId={openRow?.id ?? null}
             onOpenRow={setOpenRowId}
             onFilterAdded={setOpenChip}
-            onAddRow={() => addRow(false)}
+            onAddRow={canAddRow ? () => addRow(false) : undefined}
           />
         </div>
         {visible.length === 0 && (
           <div className="text-muted-foreground flex flex-col items-center gap-2 py-2 text-sm">
             {rows.length === 0 ? 'This database is empty' : 'No pages match the filters or search'}
-            {rows.length > 0 && view.filters[0] && (
+            {canEdit && rows.length > 0 && view.filters[0] && (
               <Button variant="outline" onClick={() => setOpenChip(view.filters[0]!.id)}>
                 Edit filters
               </Button>

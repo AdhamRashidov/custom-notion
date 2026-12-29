@@ -36,7 +36,7 @@ type Props = {
 
 /** Select, Multi-select va Status uchun: tanlash, qidirish, yangisini yaratish va tahrirlash. */
 export function OptionPicker({ property, value, onChange, onClose }: Props) {
-  const { actions } = useDatabaseContext();
+  const { actions, canEdit } = useDatabaseContext();
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const { options, type } = property;
@@ -73,7 +73,7 @@ export function OptionPicker({ property, value, onChange, onClose }: Props) {
           label,
           options.filter((o) => (o.group ?? 'todo') === group),
         ])
-      : [['Select an option or create one', options]];
+      : [[canEdit ? 'Select an option or create one' : 'Select an option', options]];
 
   return (
     <Command
@@ -105,7 +105,11 @@ export function OptionPicker({ property, value, onChange, onClose }: Props) {
         onValueChange={setSearch}
       />
       <CommandList>
-        {!name && <CommandEmpty>No options yet. Type to create one.</CommandEmpty>}
+        {!(name && canEdit) && (
+          <CommandEmpty>
+            {canEdit ? 'No options yet. Type to create one.' : 'No options'}
+          </CommandEmpty>
+        )}
         {groups.map(
           ([label, items]) =>
             items.length > 0 && (
@@ -121,23 +125,25 @@ export function OptionPicker({ property, value, onChange, onClose }: Props) {
                     <OptionPill option={option} />
                     <span className="flex-1" />
                     {chosen.includes(option) && <Check aria-label="Selected" />}
-                    <button
-                      type="button"
-                      aria-label={`Edit ${option.name}`}
-                      className="hover:bg-accent rounded-sm p-0.5 opacity-0 group-hover/option:opacity-100 group-data-[selected=true]/option:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setEditingId(option.id);
-                      }}
-                    >
-                      <MoreHorizontal />
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        aria-label={`Edit ${option.name}`}
+                        className="hover:bg-accent rounded-sm p-0.5 opacity-0 group-hover/option:opacity-100 group-data-[selected=true]/option:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setEditingId(option.id);
+                        }}
+                      >
+                        <MoreHorizontal />
+                      </button>
+                    )}
                   </CommandItem>
                 ))}
               </CommandGroup>
             ),
         )}
-        {name && !exists && (
+        {canEdit && name && !exists && (
           <CommandGroup forceMount>
             <CommandItem forceMount value="create" onSelect={create}>
               Create <strong className="truncate">{name}</strong>

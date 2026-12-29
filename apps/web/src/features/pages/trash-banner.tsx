@@ -1,6 +1,6 @@
 'use client';
 
-import type { PageDto } from '@nova/shared';
+import { allows, type PageDto } from '@nova/shared';
 import Link from 'next/link';
 import { pageHref } from '@/lib/routes';
 import { DeletePageDialog } from './delete-page-dialog';
@@ -26,16 +26,20 @@ export function TrashBanner({ page }: { page: PageDto }) {
       ) : (
         <>
           This page is in Trash.
-          <button
-            className={action}
-            disabled={restore.isPending}
-            onClick={() => restore.mutate(page)}
-          >
-            Restore page
-          </button>
-          <DeletePageDialog page={page}>
-            <button className={action}>Delete permanently</button>
-          </DeletePageDialog>
+          {allows(page.access, 'edit') && (
+            <button
+              className={action}
+              disabled={restore.isPending}
+              onClick={() => restore.mutate(page)}
+            >
+              Restore page
+            </button>
+          )}
+          {allows(page.access, 'full') && (
+            <DeletePageDialog page={page}>
+              <button className={action}>Delete permanently</button>
+            </DeletePageDialog>
+          )}
         </>
       )}
     </div>

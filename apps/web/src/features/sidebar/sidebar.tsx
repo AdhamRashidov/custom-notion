@@ -1,6 +1,6 @@
 'use client';
 
-import type { PageDto } from '@nova/shared';
+import type { PageDto, PageSection } from '@nova/shared';
 import { MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import { type ComponentProps, useEffect, useState } from 'react';
@@ -8,6 +8,7 @@ import { ErrorState } from '@/components/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ancestorsOf, childrenOf } from '@/features/pages/page-tree';
 import { useCreatePage, usePages } from '@/features/pages/use-pages';
+import { useWorkspaceRole } from '@/features/workspaces/use-workspaces';
 import { useHotkey } from '@/hooks/use-hotkey';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useUiStore } from '@/lib/ui-store';
@@ -26,8 +27,9 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
   useHotkey('\\', toggleSidebar);
   useRevealOpenPage(pages);
 
-  const addPage = () => {
-    if (!create.isPending) create.mutate({});
+  const isGuest = useWorkspaceRole(workspaceId) === 'guest';
+  const addPage = (isPrivate: boolean) => {
+    if (!create.isPending) create.mutate({ isPrivate });
   };
 
   return (
@@ -41,10 +43,15 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
           {!pages && !error && <SidebarSkeleton />}
           {pages && (
             <>
-              <PageList pages={pages} />
-              <SidebarItem onClick={addPage}>
-                <Plus /> New page
-              </SidebarItem>
+              {SECTIONS.map(([section, title]) => (
+                <PageSectionList
+                  key={section}
+                  section={section}
+                  title={title}
+                  pages={pages}
+                  onAdd={isGuest || section === 'shared' ? undefined : addPage}
+                />
+              ))}
             </>
           )}
         </div>
@@ -63,16 +70,44 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
 
 const VISIBLE_ROOTS = 10;
 
+const SECTIONS: [section: PageSection, title: string][] = [
+  ['workspace', 'Workspace'],
+  ['shared', 'Shared'],
+  ['private', 'Private'],
+];
+
+type SectionProps = {
+  section: PageSection;
+  title: string;
+  pages: PageDto[];
+  /** Shu bo'limda sahifa yaratish; berilmasa yaratib bo'lmaydi */
+  onAdd?: (isPrivate: boolean) => void;
+};
+
 /** Uzun ro'yxat qisqartiriladi; ochiq sahifa turgan shox doim ko'rinadi. */
-function PageList({ pages }: { pages: PageDto[] }) {
+function PageSectionList({ section, title, pages, onAdd }: SectionProps) {
   const { pageId } = useParams<{ pageId?: string }>();
   const [showAll, setShowAll] = useState(false);
-  const roots = childrenOf(pages, null);
+  const roots = childrenOf(pages, null).filter((page) => page.section === section);
   const open = pages.find((p) => p.id === pageId);
   const openRootId = open && (ancestorsOf(pages, open)[0] ?? open).id;
   const visible = roots.filter((p, i) => showAll || i < VISIBLE_ROOTS || p.id === openRootId);
+  if (roots.length === 0 && !onAdd) return null;
+  const add = () => onAdd?.(section === 'private');
   return (
-    <>
+    <section aria-label={title} className="group/section mb-3">
+      <div className="text-muted-foreground flex h-7 items-center justify-between pr-1 pl-2.5 text-xs font-medium">
+        <h2>{title}</h2>
+        {onAdd && (
+          <button
+            aria-label={`Add a page to ${title}`}
+            className="hover:bg-accent grid size-5 place-items-center rounded-sm opacity-0 group-hover/section:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+            onClick={add}
+          >
+            <Plus className="size-4" />
+          </button>
+        )}
+      </div>
       <ul className="space-y-px">
         {visible.map((page) => (
           <PageRow key={page.id} page={page} pages={pages} depth={0} />
@@ -83,7 +118,12 @@ function PageList({ pages }: { pages: PageDto[] }) {
           <MoreHorizontal /> {showAll ? 'Show less' : 'View all'}
         </SidebarItem>
       )}
-    </>
+      {onAdd && section === 'workspace' && (
+        <SidebarItem onClick={add}>
+          <Plus /> New page
+        </SidebarItem>
+      )}
+    </section>
   );
 }
 

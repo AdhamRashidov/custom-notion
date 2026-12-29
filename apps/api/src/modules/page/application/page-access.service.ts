@@ -44,7 +44,8 @@ export class PageAccessService {
     const { page, path, parent } = await this.locate(id);
     const viewer = await this.viewer(page.snapshot.workspaceId, userId);
     const own = path.resolve(viewer);
-    const access = own ?? (path.webSource ? PUBLIC_ACCESS : null);
+    // Trash'dagi sahifa havola orqali ochilmaydi, uni faqat o'z odamlari tiklash uchun ko'radi
+    const access = own ?? (page.isTrashed ? null : this.accessOf(path, viewer));
     if (!access) {
       throw userId
         ? new NotFoundError('Page not found')
@@ -53,7 +54,7 @@ export class PageAccessService {
     if (!allows(access.level, needed)) {
       throw new ForbiddenError('You don’t have permission to do this');
     }
-    const parentVisible = parent !== null && this.isVisible(parent, viewer);
+    const parentVisible = parent !== null && this.accessOf(parent, viewer) !== null;
     const dto = toDto(page, access, parentVisible);
     return { page, path, access, viaWeb: !own, viewer, dto };
   }
@@ -69,17 +70,26 @@ export class PageAccessService {
   async surroundings(id: string, userId: string | null): Promise<PageDto[]> {
     const { viewer } = await this.open(id, userId, 'view');
     const above = await this.pages.path(id);
-    const upper = new AccessTree(above, await this.grants.forPages(above.map(idOf)));
-    const hidden = above.findIndex((page) => !this.isVisible(upper.path(page), viewer));
-    const root = above.at(hidden === -1 ? -1 : hidden - 1)!;
-    const below = await this.pages.activeSubtree(idOf(root));
+    const tree = new AccessTree(above, await this.grants.forPages(above.map(idOf)));
+    const hidden = above.findIndex((page) => !this.accessOf(tree.path(page), viewer));
+    return this.visibleSubtree(above.slice(0, hidden === -1 ? undefined : hidden), above, viewer);
+  }
+
+  /** Sahifa ostidagi, shu odamga ochiq sahifalar (o'zi bilan). */
+  async subtree(id: string, userId: string | null): Promise<PageDto[]> {
+    const { page, viewer } = await this.open(id, userId, 'view');
+    return this.visibleSubtree([page], await this.pages.path(id), viewer);
+  }
+
+  private async visibleSubtree(
+    visiblePath: Page[],
+    above: Page[],
+    viewer: Viewer,
+  ): Promise<PageDto[]> {
+    const below = await this.pages.activeSubtree(idOf(visiblePath.at(-1)!));
     const known = [...above, ...below];
     const tree = new AccessTree(known, await this.grants.forPages(known.map(idOf)));
-    return this.project(
-      tree,
-      below,
-      (path) => path.resolve(viewer) ?? (path.webSource ? PUBLIC_ACCESS : null),
-    );
+    return this.project(tree, below, (path) => this.accessOf(path, viewer));
   }
 
   async locate(id: string): Promise<{ page: Page; path: AccessPath; parent: AccessPath | null }> {
@@ -113,8 +123,9 @@ export class PageAccessService {
     return participant && { email: participant.email, isMember: participant.role !== 'guest' };
   }
 
-  private isVisible(path: AccessPath, viewer: Viewer): boolean {
-    return path.resolve(viewer) !== null || path.webSource !== undefined;
+  /** Workspace ichidagi huquq, u bo'lmasa havola orqali o'qish. */
+  private accessOf(path: AccessPath, viewer: Viewer): PageAccess | null {
+    return path.resolve(viewer) ?? (path.webSource ? PUBLIC_ACCESS : null);
   }
 
   private project(

@@ -39,6 +39,8 @@ type Props = {
 
 export function SettingsDialog({ workspace, tab, onTabChange, onCloseAutoFocus }: Props) {
   const label = GROUPS.flatMap(([, tabs]) => tabs).find(([id]) => id === tab)?.[1];
+  // Mehmonga a'zolar ro'yxati yopiq
+  const isAvailable = ([id]: Tab) => id !== 'members' || workspace.role !== 'guest';
   return (
     <Dialog open={tab !== null} onOpenChange={() => onTabChange(null)}>
       <DialogContent
@@ -54,7 +56,7 @@ export function SettingsDialog({ workspace, tab, onTabChange, onCloseAutoFocus }
               <h3 className="text-muted-foreground px-2 py-1 text-xs font-medium max-md:hidden">
                 {title}
               </h3>
-              {tabs.map(([id, name, Icon]) => (
+              {tabs.filter(isAvailable).map(([id, name, Icon]) => (
                 <button
                   key={id}
                   type="button"

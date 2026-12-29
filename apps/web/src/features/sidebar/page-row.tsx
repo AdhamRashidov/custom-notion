@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { PageActions } from '@/features/pages/page-actions';
 import { PageIcon } from '@/features/pages/page-icon';
+import { can } from '@/features/pages/page-permissions';
 import { childrenOf, pageTitle, untitled } from '@/features/pages/page-tree';
 import { useCreatePage, useUpdatePage } from '@/features/pages/use-pages';
 import { pageHref } from '@/lib/routes';
@@ -85,19 +86,21 @@ export function PageRow({ page, pages, depth }: Props) {
               <MoreHorizontal />
             </button>
           </PageActions>
-          <button
-            aria-label={`Add a page inside ${title}`}
-            className={iconButton}
-            disabled={create.isPending}
-            onClick={() =>
-              create.mutate(
-                { parentId: page.id },
-                { onSuccess: () => setExpanded(page.id, !isDatabase) },
-              )
-            }
-          >
-            <Plus />
-          </button>
+          {can(page, 'content') && (
+            <button
+              aria-label={`Add a page inside ${title}`}
+              className={iconButton}
+              disabled={create.isPending}
+              onClick={() =>
+                create.mutate(
+                  { parentId: page.id },
+                  { onSuccess: () => setExpanded(page.id, !isDatabase) },
+                )
+              }
+            >
+              <Plus />
+            </button>
+          )}
         </span>
       </div>
       {open && !isDatabase && (

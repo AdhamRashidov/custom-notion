@@ -5,9 +5,12 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import { type PointerEvent, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { useDraft } from '@/hooks/use-draft';
+import { cn } from '@/lib/utils';
 import { useDatabaseContext } from './database-context';
 import { PropertyMenu } from './property-menu';
 import { PropertyIcon } from './property-types';
+
+const HEADER = 'text-muted-foreground flex size-full items-center gap-1.5 px-2 text-sm';
 
 type Props = {
   property: Property;
@@ -16,10 +19,24 @@ type Props = {
 };
 
 export function ColumnHeader({ property, onResize, onFilterAdded }: Props) {
-  const { view } = useDatabaseContext();
+  const { view, canEdit } = useDatabaseContext();
   const [renaming, setRenaming] = useState(false);
   const sort = view.sorts.find((s) => s.propertyId === property.id);
   const SortIcon = sort?.direction === 'ascending' ? ArrowUp : ArrowDown;
+  const label = (
+    <>
+      {property.id === TITLE_ID ? (
+        <span aria-hidden className="text-xs font-medium opacity-80">
+          Aa
+        </span>
+      ) : (
+        <PropertyIcon type={property.type} />
+      )}
+      <span className="truncate">{property.name}</span>
+      {sort && <SortIcon aria-label={`Sorted ${sort.direction}`} className="size-3.5 shrink-0" />}
+    </>
+  );
+  if (!canEdit) return <div className={cn(HEADER, 'border-r')}>{label}</div>;
   return (
     <div className="relative h-full border-r">
       {renaming ? (
@@ -30,21 +47,8 @@ export function ColumnHeader({ property, onResize, onFilterAdded }: Props) {
           onRename={() => setRenaming(true)}
           onFilterAdded={onFilterAdded}
         >
-          <button
-            type="button"
-            className="text-muted-foreground hover:bg-accent flex size-full items-center gap-1.5 px-2 text-sm"
-          >
-            {property.id === TITLE_ID ? (
-              <span aria-hidden className="text-xs font-medium opacity-80">
-                Aa
-              </span>
-            ) : (
-              <PropertyIcon type={property.type} />
-            )}
-            <span className="truncate">{property.name}</span>
-            {sort && (
-              <SortIcon aria-label={`Sorted ${sort.direction}`} className="size-3.5 shrink-0" />
-            )}
+          <button type="button" className={cn(HEADER, 'hover:bg-accent')}>
+            {label}
           </button>
         </PropertyMenu>
       )}

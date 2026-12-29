@@ -8,6 +8,7 @@ import {
   backupSessions,
   type ContentSession,
   editSession,
+  fetchContent,
   isConflict,
   openSession,
   reopenSession,
@@ -19,8 +20,16 @@ const SAVE_INTERVAL_MS = 1000;
 
 const contentKey = (pageId: string) => ['content', pageId];
 
-/** Sahifaning kontent sessiyasi. Ochilgach haqiqat manbai muharrirning o'zi, shuning uchun qayta olinmaydi. */
+/** Tahrirlamaydigan odam uchun: sessiyasiz, boshqalarning o'zgarishi oynaga qaytganda olinadi. */
 export function usePageContent(pageId: string) {
+  return useQuery({
+    queryKey: ['content-view', pageId],
+    queryFn: () => fetchContent(pageId),
+  });
+}
+
+/** Sahifaning kontent sessiyasi. Ochilgach haqiqat manbai muharrirning o'zi, shuning uchun qayta olinmaydi. */
+export function useContentSession(pageId: string) {
   const { data: me } = useMe();
   return useQuery({
     queryKey: contentKey(pageId),

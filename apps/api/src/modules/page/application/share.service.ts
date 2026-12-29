@@ -73,7 +73,8 @@ export class ShareService {
       if (workspace === null && page.snapshot.parentId === null) {
         throw new RuleViolationError('This page has no parent page to follow');
       }
-      if (web === false && path.webSource && path.webSource !== page) {
+      const inheritsWeb = path.webSource !== undefined && path.webSource !== page;
+      if (web === false && inheritsWeb && workspace !== 'none') {
         throw new RuleViolationError('A parent page is open to the web. Restrict this page first');
       }
       if (workspace === 'none') {

@@ -3,14 +3,15 @@
 import type { PageDto } from '@nova/shared';
 import { Link2, Pencil, Trash2 } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';
-import { toast } from 'sonner';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { copyLink } from '@/lib/copy-link';
 import { pageHref } from '@/lib/routes';
+import { can, canRename } from './page-permissions';
 import { useTrashPage } from './use-pages';
 
 type Props = { page: PageDto; onRename?: () => void; children: ReactNode };
@@ -19,15 +20,6 @@ type Props = { page: PageDto; onRename?: () => void; children: ReactNode };
 export function PageActions({ page, onRename, children }: Props) {
   const trash = useTrashPage();
   const renameChosen = useRef(false);
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.origin + pageHref(page));
-      toast('Copied link to clipboard');
-    } catch {
-      toast.error("Couldn't copy the link"); // brauzer clipboard'ga ruxsat bermagan
-    }
-  };
 
   return (
     <DropdownMenu>
@@ -43,17 +35,19 @@ export function PageActions({ page, onRename, children }: Props) {
           onRename?.();
         }}
       >
-        <DropdownMenuItem onSelect={() => void copyLink()}>
+        <DropdownMenuItem onSelect={() => void copyLink(pageHref(page))}>
           <Link2 /> Copy link
         </DropdownMenuItem>
-        {onRename && (
+        {onRename && canRename(page) && (
           <DropdownMenuItem onSelect={() => (renameChosen.current = true)}>
             <Pencil /> Rename
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem variant="destructive" onSelect={() => trash.mutate(page)}>
-          <Trash2 /> Move to Trash
-        </DropdownMenuItem>
+        {can(page, 'edit') && (
+          <DropdownMenuItem variant="destructive" onSelect={() => trash.mutate(page)}>
+            <Trash2 /> Move to Trash
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

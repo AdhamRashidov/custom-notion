@@ -17,7 +17,6 @@ import {
   useEditorState,
 } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
-import { useTheme } from 'next-themes';
 import { type ReactNode, type Ref, useImperativeHandle } from 'react';
 import { duplicateShortcut, turnIntoItems } from './block-actions';
 import { BlockMenu } from './block-menu';
@@ -25,6 +24,7 @@ import type { ContentSession } from './content-session';
 import { rejectDroppedFiles, rejectPastedFiles } from './reject-files';
 import { editorDictionary, editorSchema, toggleShortcut } from './schema';
 import { SlashMenu } from './slash-menu';
+import { useEditorTheme } from './use-editor-theme';
 import { useAutosave } from './use-page-content';
 
 export type EditorHandle = { focus: () => void };
@@ -52,7 +52,7 @@ const Toolbar = () => (
 const BlockSideMenu = () => <SideMenu dragHandleMenu={BlockMenu} />;
 
 export default function BlockEditor({ session, editable, emptyState, onCreatePage, ref }: Props) {
-  const { resolvedTheme } = useTheme();
+  const theme = useEditorTheme();
   const editor = useCreateBlockNote({
     schema: editorSchema,
     dictionary: editorDictionary,
@@ -72,7 +72,7 @@ export default function BlockEditor({ session, editable, emptyState, onCreatePag
       <BlockNoteView
         editor={editor}
         editable={editable}
-        theme={resolvedTheme === 'dark' ? 'dark' : 'light'}
+        theme={theme}
         onChange={scheduleSave}
         onDropCapture={rejectDroppedFiles}
         formattingToolbar={false}

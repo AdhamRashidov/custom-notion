@@ -22,7 +22,7 @@ export type ContentSession = {
 const sessions = new Map<string, ContentSession>();
 
 const contentPath = (pageId: string) => `/pages/${pageId}/content`;
-const fetchContent = (pageId: string) => api<PageContentDto>('GET', contentPath(pageId));
+export const fetchContent = (pageId: string) => api<PageContentDto>('GET', contentPath(pageId));
 const putContent = (pageId: string, blocks: ContentBlock[], version: number) =>
   api<PageContentSavedDto>('PUT', contentPath(pageId), { blocks, version });
 

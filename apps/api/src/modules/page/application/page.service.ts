@@ -52,6 +52,12 @@ export class PageService {
     return this.access.surroundings(id, userId);
   }
 
+  /** Jadvalning shu odamga ochiq qatorlari. */
+  async visibleChildIds(id: string, userId: string | null): Promise<Set<string>> {
+    const pages = await this.access.subtree(id, userId);
+    return new Set(pages.filter((page) => page.parentId === id).map((page) => page.id));
+  }
+
   async create(workspaceId: string, input: CreatePageCommand, userId: string): Promise<PageDto> {
     const { email } = await this.access.requireViewer(workspaceId, userId);
     return this.uow.run(async () => {

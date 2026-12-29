@@ -58,7 +58,7 @@ export function WorkspaceMenu({ workspaceId }: { workspaceId: string }) {
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{current.name}</span>
                 <span className="text-muted-foreground block text-xs">
-                  {countMembers(current.memberCount)}
+                  {current.role === 'guest' ? 'Guest' : countMembers(current.memberCount)}
                 </span>
               </span>
             </div>

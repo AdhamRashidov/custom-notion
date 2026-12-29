@@ -6,10 +6,13 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Field, FormError } from '@/components/form';
 import { Button } from '@/components/ui/button';
+import { useMe } from '@/features/auth/use-auth';
+import { RemoveMember } from '@/features/members/remove-member';
 import { useRenameWorkspace } from '@/features/workspaces/use-workspaces';
 import { SettingsSection } from './settings-section';
 
 export function WorkspaceSettings({ workspace }: { workspace: WorkspaceDto }) {
+  const { data: me } = useMe();
   const rename = useRenameWorkspace(workspace.id);
   const { register, handleSubmit, reset, formState } = useForm<WorkspaceInput>({
     resolver: zodResolver(workspaceInputSchema),
@@ -17,10 +20,24 @@ export function WorkspaceSettings({ workspace }: { workspace: WorkspaceDto }) {
   });
   if (workspace.role !== 'owner') {
     return (
-      <SettingsSection title="Workspace name">
-        <p>{workspace.name}</p>
-        <p className="text-muted-foreground">Only workspace owners can change it.</p>
-      </SettingsSection>
+      <>
+        <SettingsSection title="Workspace name">
+          <p>{workspace.name}</p>
+          <p className="text-muted-foreground">Only workspace owners can change it.</p>
+        </SettingsSection>
+        {workspace.role === 'guest' && me && (
+          <SettingsSection title="Guest access">
+            <p className="text-muted-foreground">You see only the pages shared with you.</p>
+            <div>
+              <RemoveMember
+                workspace={workspace}
+                member={{ id: me.id, name: me.name ?? '' }}
+                isMe
+              />
+            </div>
+          </SettingsSection>
+        )}
+      </>
     );
   }
   const submit = handleSubmit((input) =>

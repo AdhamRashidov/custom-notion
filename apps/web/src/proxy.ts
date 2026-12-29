@@ -17,6 +17,17 @@ async function isSignedIn(req: NextRequest): Promise<boolean> {
   }
 }
 
+const PAGE_PATH = /^\/w\/[^/]+\/p\/([\da-f-]{36})$/i;
+
+/** Sahifani kirmagan odam ham havola orqali o'qiy oladimi. */
+async function isPublic(pageId: string): Promise<boolean> {
+  try {
+    return (await fetch(`${API_URL}/api/v1/pages/${pageId}`)).ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Faqat tezkor yo'naltirish. Haqiqiy tekshiruv har so'rovda API'da (AuthGuard) bo'ladi. */
 export async function proxy(req: NextRequest) {
   const { pathname, search, searchParams } = req.nextUrl;
@@ -28,9 +39,15 @@ export async function proxy(req: NextRequest) {
     const mustShow = searchParams.has(ADD_ACCOUNT_PARAM) || searchParams.has('error');
     return !mustShow && (await isSignedIn(req)) ? redirect(next) : NextResponse.next();
   }
-  return req.cookies.has(SESSION_COOKIE)
-    ? NextResponse.next()
-    : redirect(withNext('/login', pathname + search));
+  const hasSession = req.cookies.has(SESSION_COOKIE);
+  const pageId = PAGE_PATH.exec(pathname)?.[1];
+  // Eskirgan cookie havolani ochishga xalal bermasin. Sayt ichidagi o'tishda bu tekshiruv ortiqcha
+  const isDocument = req.headers.get('sec-fetch-dest') === 'document';
+  const isVisitor = async () => !hasSession || (isDocument && !(await isSignedIn(req)));
+  if (pageId && (await isVisitor()) && (await isPublic(pageId))) {
+    return NextResponse.rewrite(new URL(`/share/${pageId}`, req.url));
+  }
+  return hasSession ? NextResponse.next() : redirect(withNext('/login', pathname + search));
 }
 
 export const config = {

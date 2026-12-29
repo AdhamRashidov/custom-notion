@@ -4,11 +4,29 @@ import type { PageDto } from '@nova/shared';
 import { SmilePlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { IconPicker } from './icon-picker';
+import { canRename } from './page-permissions';
 import { PageTitle } from './page-title';
+import { pageTitle } from './page-tree';
 import { useUpdatePage } from './use-pages';
 
-/** Tahrirlanadigan ikonka va sarlavha. `onEnter`: sarlavhada Enter bosilganda. */
-export function PageHeader({ page, onEnter }: { page: PageDto; onEnter?: () => void }) {
+type Props = {
+  page: PageDto;
+  /** Sarlavhada Enter bosilganda */
+  onEnter?: () => void;
+};
+
+export function PageHeader(props: Props) {
+  const { page } = props;
+  if (canRename(page)) return <EditableHeader {...props} />;
+  return (
+    <header>
+      {page.icon && <p className="mb-2 text-[70px] leading-none">{page.icon}</p>}
+      <h1 className="text-[40px] leading-[1.2] font-bold break-words">{pageTitle(page)}</h1>
+    </header>
+  );
+}
+
+function EditableHeader({ page, onEnter }: Props) {
   const { edit, save } = useUpdatePage(page);
   const changeIcon = (icon: string | null) => {
     edit({ icon });

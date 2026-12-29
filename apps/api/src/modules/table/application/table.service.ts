@@ -34,8 +34,13 @@ export class TableService {
 
   async get(id: string, userId: string | null): Promise<DatabaseDto> {
     assertDatabase(await this.pages.get(id, userId));
-    const [table, values] = await Promise.all([this.tables.find(id), this.tables.values(id)]);
-    return { ...table.snapshot, values };
+    const [table, values, visible] = await Promise.all([
+      this.tables.find(id),
+      this.tables.values(id),
+      this.pages.visibleChildIds(id, userId),
+    ]);
+    const shown = Object.entries(values).filter(([rowId]) => visible.has(rowId));
+    return { ...table.snapshot, values: Object.fromEntries(shown) };
   }
 
   addProperty(id: string, input: AddPropertyInput, userId: string) {

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { ErrorState } from '@/components/error-state';
 import { useMe } from '@/features/auth/use-auth';
-import { PageSkeleton } from '@/features/pages/page-view';
+import { PageSkeleton } from '@/features/pages/page-skeleton';
 import { NoWorkspace } from '@/features/workspaces/no-workspace';
 import { useWorkspaces } from '@/features/workspaces/use-workspaces';
 import { takeNext } from '@/lib/pending-next';

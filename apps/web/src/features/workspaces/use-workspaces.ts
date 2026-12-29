@@ -1,4 +1,4 @@
-import type { WorkspaceDto, WorkspaceInput } from '@nova/shared';
+import type { MemberRole, WorkspaceDto, WorkspaceInput } from '@nova/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 
@@ -9,6 +9,11 @@ export function useWorkspaces() {
     queryKey: WORKSPACES,
     queryFn: () => api<WorkspaceDto[]>('GET', '/workspaces'),
   });
+}
+
+/** Ro'yxat kelguncha undefined. */
+export function useWorkspaceRole(workspaceId: string): MemberRole | undefined {
+  return useWorkspaces().data?.find((w) => w.id === workspaceId)?.role;
 }
 
 export function useCreateWorkspace() {

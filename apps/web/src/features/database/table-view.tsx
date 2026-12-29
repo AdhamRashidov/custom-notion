@@ -50,7 +50,8 @@ type Props = {
   openRowId: string | null;
   onOpenRow: (id: string) => void;
   onFilterAdded: (filterId: string) => void;
-  onAddRow: () => void;
+  /** Berilmasa qator qo'shib ham, tartiblab ham bo'lmaydi */
+  onAddRow?: () => void;
 };
 
 export function TableView({
@@ -63,7 +64,7 @@ export function TableView({
   onFilterAdded,
   onAddRow,
 }: Props) {
-  const { properties, view, actions } = useDatabaseContext();
+  const { properties, view, actions, canEdit } = useDatabaseContext();
   const reorder = useReorderPage(workspaceId);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [resizing, setResizing] = useState<{ id: string; width: number } | null>(null);
@@ -105,14 +106,18 @@ export function TableView({
               />
             </div>
           ))}
-          <AddProperty>
-            <button
-              type="button"
-              className="text-muted-foreground hover:bg-accent flex flex-1 items-center gap-1.5 border-y px-2 text-sm whitespace-nowrap"
-            >
-              <Plus className="size-4" /> Add property
-            </button>
-          </AddProperty>
+          {canEdit ? (
+            <AddProperty>
+              <button
+                type="button"
+                className="text-muted-foreground hover:bg-accent flex flex-1 items-center gap-1.5 border-y px-2 text-sm whitespace-nowrap"
+              >
+                <Plus className="size-4" /> Add property
+              </button>
+            </AddProperty>
+          ) : (
+            <div className="flex-1 border-y" />
+          )}
         </div>
         {shown.map((row) => (
           <TableRow
@@ -126,7 +131,7 @@ export function TableView({
             onOpen={() => onOpenRow(row.page.id)}
             marker={markerOf(row.page.id)}
             dropProps={rowProps(row.page.id)}
-            handleProps={view.sorts.length === 0 ? handleProps(row.page.id) : undefined}
+            handleProps={onAddRow && view.sorts.length === 0 ? handleProps(row.page.id) : undefined}
           />
         ))}
         {rows.length > shown.length && (
@@ -134,9 +139,11 @@ export function TableView({
             <ArrowDown className="size-4" /> Load more ({rows.length - shown.length})
           </button>
         )}
-        <button type="button" className={FOOTER} onClick={onAddRow}>
-          <Plus className="size-4" /> New page
-        </button>
+        {onAddRow && (
+          <button type="button" className={FOOTER} onClick={onAddRow}>
+            <Plus className="size-4" /> New page
+          </button>
+        )}
       </div>
     </div>
   );

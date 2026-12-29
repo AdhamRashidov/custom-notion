@@ -71,7 +71,7 @@ export async function patchCachedPage(
   client.setQueryData<PageDto>(pageKey(page.id), (cached) => cached && patch(cached));
 }
 
-const refreshPage = (client: QueryClient, page: PageDto) =>
+export const refreshPage = (client: QueryClient, page: PageDto) =>
   Promise.all([
     client.invalidateQueries({ queryKey: listKey(page.workspaceId) }),
     client.invalidateQueries({ queryKey: pageKey(page.id) }),

@@ -1,4 +1,5 @@
 import type {
+  DatabaseDto,
   DatabaseSchemaDto,
   MembersDto,
   PageDto,
@@ -145,6 +146,22 @@ describe('sahifani ulashish', () => {
 });
 
 describe('yopiq sahifalar', () => {
+  it("yopiq qatorning qiymati jadval javobida ham ko'rinmaydi", async () => {
+    const { owner, member, base, configure } = await setup();
+    const db = await owner.call<PageDto>('post', `${base}/pages`, { kind: 'database' });
+    const path = `/databases/${db.id}`;
+    const { properties } = await owner.call<DatabaseSchemaDto>('post', `${path}/properties`, {
+      type: 'text',
+    });
+    const values = { [properties[0]!.id]: 'sir' };
+    const open = await owner.call<PageDto>('post', `${path}/rows`, { values });
+    const secret = await owner.call<PageDto>('post', `${path}/rows`, { values });
+    await configure(secret.id, { workspace: 'none' });
+    const seen = await member.call<DatabaseDto>('get', path);
+    expect(Object.keys(seen.values)).toEqual([open.id]);
+    expect(Object.keys((await owner.call<DatabaseDto>('get', path)).values)).toHaveLength(2);
+  });
+
   it("shaxsiy sahifani boshqa a'zo ham, egasi ham ko'rmaydi", async () => {
     const { owner, member, base, ids, person } = await setup();
     const mine = await member.call<PageDto>('post', `${base}/pages`, { isPrivate: true });
@@ -280,6 +297,13 @@ describe('havola orqali ochiq sahifa', () => {
     await guest.call('get', `${base}/pages`, undefined, 404);
 
     await configure(child.id, { web: false }, owner, 400); // otasi ochiq
+    await configure(child.id, { workspace: 'none', web: false });
+    expect(await status(`/pages/${child.id}`)).toBe(401);
+    await configure(child.id, { workspace: null });
+    expect(await status(`/pages/${child.id}`)).toBe(200);
+    await owner.call('post', `/pages/${page.id}/trash`);
+    expect(await status(`/pages/${page.id}`)).toBe(401);
+    await owner.call('post', `/pages/${page.id}/restore`);
     await configure(page.id, { web: false });
     expect(await status(`/pages/${child.id}`)).toBe(401);
   });
