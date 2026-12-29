@@ -71,13 +71,20 @@ Buyruqlar va tuzilma: [README.md](README.md). Nima quriladi, nima yo'q: [docs/SC
 - Sahifa komponentlarini kirmagan odam ham ochadi: ularda himoyalangan so'rov shartsiz yuborilmaydi, 401 login'ga olib ketadi.
 - "Move to" joylari va huquq o'zgarishi sof `features/pages/move-targets.ts` da (testi yonida).
 
-## Sahifa kontenti
+## Sahifa kontenti va birga tahrirlash
 
-- Bloklar alohida `page_contents` jadvalida, `json` ustunida (`jsonb` katta sonlarni shishiradi). Saqlash `version` bilan:
-  eski versiya ustidan yozish 409 beradi, aynan shu bloklarni qayta yuborish esa muvaffaqiyat.
-- Umumiy body chegarasi 100 KB. Kattasi kerak yo'l `large-json-body.ts` ga yoziladi: u faqat sessiya tekshirilgach o'qiladi.
-- Web'da kontentning egasi `editor/content-session.ts`. Muharrir faqat o'zi ochilgan sessiyaga yozadi; saqlanmagani
-  sahifa yopilganda `content-backup.ts` orqali brauzerda qoladi va keyingi ochilishda tiklanadi.
+- Matn Yjs hujjati: `page_contents.state`. Eski `blocks` faqat birinchi ochilishda o'giriladi (`initial-content.ts`).
+  REST'da matn endpoint'i yo'q: hammasi bitta WebSocket orqali (`/api/v1/live`, protokoli `packages/shared/live.ts`).
+- Serverda ochiq sahifa = `Room` (`modules/live`). `saved` faqat bazaga yozilgach yuboriladi. Huquq har o'zgarishda va
+  daqiqada bir qayta tekshiriladi; havola orqali o'qiyotgan odam boshqalarni ko'rmaydi va ko'rinmaydi.
+- Yjs'da ko'chirish va tur almashtirish = o'chirib, nusxasini qo'yish. Shu lahzada boshqa odam yozgani yo'qolmasligini
+  faqat server ta'minlaydi (`live/domain/merge.ts`, testi yonida). Xonadagi hujjatda `gc` ataylab o'chiq; o'chirilgan
+  matn brauzerga yuborilmaydi (`compact`).
+- Web'da `live/page-room.ts`: o'z tahriri qabul qilinguncha begonasini ushlab turadi, saqlanmaganini `unsent-edits.ts`
+  orqali brauzerda qoldiradi. `use-shared-blocks.ts` ni olib tashlamang: `y-prosemirror` busiz blok id'larini almashtiradi.
+- Ma'lumot o'zgartiradigan yangi amal tranzaksiya ichida `Changes.publish` chaqiradi: commit'dan keyin boshqalarning
+  ochiq oynalari shu qismni qayta oladi (`use-live-updates.ts`).
+- Bitta API jarayoni mo'ljallangan: `Changes` va xonalar xotirada. Ikkinchisi qo'shilsa ular orasiga umumiy kanal kerak.
 - Blok turlari ro'yxati va tartibi bitta joyda: `editor/schema.ts` (`BLOCK_MENU`).
 
 ## Database (Table)

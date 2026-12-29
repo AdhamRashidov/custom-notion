@@ -47,6 +47,8 @@ npm run start -w @nova/web
 
 - API uchun `DATABASE_URL`, `WEB_URL` (https), `SMTP_URL` va `MAIL_FROM` majburiy; ularsiz ishga tushmaydi.
 - API porti internetga ochilmaydi: unga faqat web orqali (`/api/*`) murojaat qilinadi.
+- API bitta jarayonda ishlaydi: birga tahrirlash holati uning xotirasida.
+- `/api/v1/live` WebSocket: oldidagi proksi `Upgrade` sarlavhasini o'tkazishi va jim ulanishni kamida 60 soniya ushlashi kerak.
 - Web oldida nginx yoki CDN bo'lishi va `X-Forwarded-For` ni mijozning haqiqiy IP'si bilan o'zi yozishi shart.
   Next.js bu sarlavhani tekshirmay uzatadi, shusiz IP bo'yicha limitlarni aylanib o'tish mumkin.
   Yana proksi qo'shilsa, `TRUST_PROXY_HOPS` ni oshiring (sukut bo'yicha 1).

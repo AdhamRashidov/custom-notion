@@ -9,6 +9,7 @@ import type {
   UserDto,
   WorkspaceDto,
 } from '@nova/shared';
+import { Changes } from '../../../shared/application/changes.js';
 import { RateLimiter } from '../../../shared/application/rate-limiter.js';
 import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
 import { WebUrl } from '../../../shared/application/web-url.js';
@@ -42,6 +43,7 @@ export class MemberService {
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
     @Inject(InvitationMailer) private readonly invitations: InvitationMailer,
     @Inject(WebUrl) private readonly web: WebUrl,
+    @Inject(Changes) private readonly changes: Changes,
     @Inject(UnitOfWork) private readonly uow: UnitOfWork,
   ) {}
 
@@ -77,6 +79,7 @@ export class MemberService {
         fresh.map((email) => ({ workspaceId, email, role, invitedBy: inviter.id })),
       );
       await this.members.acceptInvites(fresh);
+      this.publish(workspaceId, fresh);
     });
     return { invited: fresh.length, emailed: await this.notify(workspaceId, fresh, inviter) };
   }
@@ -89,6 +92,7 @@ export class MemberService {
       if (!invite) return;
       await this.members.removeInvite(workspaceId, inviteId);
       await this.depart({ workspaceId, email: invite.email, heir });
+      this.publish(workspaceId);
     });
   }
 
@@ -102,6 +106,7 @@ export class MemberService {
       if (role === 'guest') {
         await this.depart({ workspaceId, ...handover(members, memberId), staysAsGuest: true });
       }
+      this.publish(workspaceId);
     });
   }
 
@@ -115,6 +120,7 @@ export class MemberService {
       assertCanLoseOwner(members, memberId);
       await this.members.remove(workspaceId, memberId);
       await this.depart({ workspaceId, ...handover(members, memberId) });
+      this.publish(workspaceId);
     });
   }
 
@@ -137,6 +143,7 @@ export class MemberService {
     await this.uow.run(async () => {
       await this.members.lock(id);
       await this.members.add(id, userId, 'member');
+      this.publish(id);
     });
     return this.workspaces.get(id, userId);
   }
@@ -182,6 +189,11 @@ export class MemberService {
     if (guest) await this.members.remove(workspaceId, guest.id);
     const invite = invites.find((i) => i.role === 'guest' && i.email === email);
     if (invite) await this.members.removeInvite(workspaceId, invite.id);
+  }
+
+  /** `newcomers`: workspace ro'yxatida yangi qator paydo bo'ladigan odamlar. */
+  private publish(workspaceId: string, newcomers?: string[]): void {
+    this.changes.publish({ workspaceId, change: { kind: 'members' }, emails: newcomers });
   }
 
   private async depart(departure: Departure): Promise<void> {

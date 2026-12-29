@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { MemberRole, WorkspaceDto } from '@nova/shared';
+import { Changes } from '../../../shared/application/changes.js';
 import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
 import { ForbiddenError, NotFoundError } from '../../../shared/domain/domain-error.js';
 import { canManageWorkspace, createWorkspace, type Participant } from '../domain/workspace.js';
@@ -9,6 +10,7 @@ import { WorkspaceRepository } from '../domain/workspace.repository.js';
 export class WorkspaceService {
   constructor(
     @Inject(WorkspaceRepository) private readonly workspaces: WorkspaceRepository,
+    @Inject(Changes) private readonly changes: Changes,
     @Inject(UnitOfWork) private readonly uow: UnitOfWork,
   ) {}
 
@@ -33,6 +35,7 @@ export class WorkspaceService {
     const role = await this.requireMember(workspaceId, userId);
     if (!canManageWorkspace(role)) throw new ForbiddenError('Only owners can rename a workspace');
     await this.workspaces.rename(workspaceId, name);
+    this.changes.publish({ workspaceId, change: { kind: 'members' } });
     return this.get(workspaceId, userId);
   }
 

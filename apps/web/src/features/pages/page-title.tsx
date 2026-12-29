@@ -1,7 +1,7 @@
 'use client';
 
 import { PAGE_TITLE_MAX, type PageDto } from '@nova/shared';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { pageTitle, untitled } from './page-tree';
 import { useUpdatePage } from './use-pages';
 
@@ -23,6 +23,17 @@ function toSingleLine(input: HTMLTextAreaElement): string {
 export function PageTitle({ page, onEnter }: { page: PageDto; onEnter?: () => void }) {
   const { edit, save } = useUpdatePage(page);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const caret = useRef(0);
+
+  // Sarlavhani boshqa odam o'zgartirsa brauzer kursorni oxiriga sakratadi: joyiga qaytariladi
+  useLayoutEffect(() => {
+    const element = input.current!;
+    if (document.activeElement !== element) return;
+    if (element.selectionStart !== caret.current) {
+      element.setSelectionRange(caret.current, caret.current);
+    }
+  }, [page.title]);
 
   const flush = () => {
     if (!timer.current) return;
@@ -43,6 +54,7 @@ export function PageTitle({ page, onEnter }: { page: PageDto; onEnter?: () => vo
         {pageTitle(page)}{' '}
       </span>
       <textarea
+        ref={input}
         aria-label="Page title"
         rows={1}
         maxLength={PAGE_TITLE_MAX}
@@ -50,7 +62,12 @@ export function PageTitle({ page, onEnter }: { page: PageDto; onEnter?: () => vo
         value={page.title}
         placeholder={untitled(page)}
         className={`${TEXT} placeholder:text-foreground/15 resize-none overflow-hidden bg-transparent outline-none`}
-        onChange={(e) => change(toSingleLine(e.currentTarget))}
+        onChange={(e) => {
+          const title = toSingleLine(e.currentTarget);
+          caret.current = e.currentTarget.selectionStart;
+          change(title);
+        }}
+        onSelect={(e) => (caret.current = e.currentTarget.selectionStart)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
             e.preventDefault();

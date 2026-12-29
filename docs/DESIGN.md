@@ -78,6 +78,12 @@ Haqiqiy Notion'dan (app.notion.com, 1280px oyna) 2026-12-28 da o'lchangan. Qaysi
 
 **Bizda hali yo'q:** rasm/fayl bloklari (saqlash joyi kerak), blok menyusida "Copy link" va "Move to", menyuda qidiruv.
 
+## Birga tahrirlash
+
+- Sahifani ochgan boshqalar yuqorida, Share chap tomonida: 24px avatarlar ustma-ust, ko'pi bilan 4 ta, qolgani `+N`.
+  Bosilsa o'sha odam turgan blokka suradi. Shu sahifani o'zi ikki oynada ochsa, o'zi ko'rinmaydi.
+- Kim qaysi blokda yozayotgani blokning chap chetida 20px avatar. Notion'dagi kabi boshqalarning kursori chizilmaydi.
+
 ## Database xatti-harakati
 
 - Birinchi ustun qo'shilganda panelga filtr, saralash va qidiruv ikonkalari chiqadi.

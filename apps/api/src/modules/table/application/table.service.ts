@@ -17,6 +17,7 @@ import {
   type UpdateViewInput,
   valueSchema,
 } from '@nova/shared';
+import { Changes } from '../../../shared/application/changes.js';
 import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
 import { NotFoundError } from '../../../shared/domain/domain-error.js';
 import { PageService } from '../../page/application/page.service.js';
@@ -29,6 +30,7 @@ export class TableService {
   constructor(
     @Inject(TableRepository) private readonly tables: TableRepository,
     @Inject(PageService) private readonly pages: PageService,
+    @Inject(Changes) private readonly changes: Changes,
     @Inject(UnitOfWork) private readonly uow: UnitOfWork,
   ) {}
 
@@ -110,6 +112,7 @@ export class TableService {
         userId,
       );
       await this.writeValues(databaseId, row.id, values);
+      this.publish(workspaceId, databaseId);
       if (!atStart) return row;
       return this.pages.move(row.id, { parentId: databaseId, afterId: null }, userId);
     });
@@ -121,8 +124,13 @@ export class TableService {
       const row = await this.pages.touch(rowId, userId, 'content');
       if (!row.parentId) throw new NotFoundError('Property not found');
       await this.writeValues(row.parentId, rowId, { [propertyId]: value });
+      this.publish(row.workspaceId, row.parentId);
       return row;
     });
+  }
+
+  private publish(workspaceId: string, databaseId: string): void {
+    this.changes.publish({ workspaceId, change: { kind: 'database', databaseId } });
   }
 
   private async writeValues(databaseId: string, rowId: string, values: Record<string, unknown>) {
@@ -159,10 +167,12 @@ export class TableService {
     apply: (table: Table) => void | Promise<void>,
   ): Promise<DatabaseSchemaDto> {
     return this.uow.run(async () => {
-      assertDatabase(await this.pages.touch(id, userId, 'edit'));
+      const page = await this.pages.touch(id, userId, 'edit');
+      assertDatabase(page);
       const table = await this.tables.lock(id, 'write');
       await apply(table);
       await this.tables.save(id, table);
+      this.publish(page.workspaceId, id);
       return table.snapshot;
     });
   }

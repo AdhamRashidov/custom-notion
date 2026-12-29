@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { SessionDto, UserDto } from '@nova/shared';
+import { Changes } from '../../../shared/application/changes.js';
 import { MemberService } from '../../workspace/application/member.service.js';
 import { SessionRepository } from '../domain/ports.js';
 import { hashSecret } from '../domain/secret.js';
@@ -17,6 +18,7 @@ export class SessionService {
   constructor(
     @Inject(SessionRepository) private readonly sessions: SessionRepository,
     @Inject(MemberService) private readonly members: MemberService,
+    @Inject(Changes) private readonly changes: Changes,
   ) {}
 
   async open(user: User, method: SignInMethod, userAgent: string | null): Promise<SignedIn> {
@@ -57,11 +59,13 @@ export class SessionService {
     }));
   }
 
-  revoke(id: string, userId: string): Promise<void> {
-    return this.sessions.remove(id, userId);
+  async revoke(id: string, userId: string): Promise<void> {
+    await this.sessions.remove(id, userId);
+    this.changes.publish({ signedOut: userId });
   }
 
-  revokeOthers(userId: string, keepId: string): Promise<void> {
-    return this.sessions.removeOthers(userId, keepId);
+  async revokeOthers(userId: string, keepId: string): Promise<void> {
+    await this.sessions.removeOthers(userId, keepId);
+    this.changes.publish({ signedOut: userId });
   }
 }

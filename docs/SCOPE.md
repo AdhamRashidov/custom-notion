@@ -20,15 +20,16 @@ Manba: loyiha egasi belgilagan skrinshotlar (2026-12-28). Yangi funksiyadan oldi
 
 - **Share va Guest:** sahifani odamlarga (Full access, Can edit, Can edit content, Can view), butun workspace'ga yoki
   havolasi bor hammaga ochish; mehmonlar; sidebar'da Workspace, Shared va Private bo'limlari.
+- **Birga tahrirlash:** bir sahifani bir vaqtda yozish, kim shu yerda ekani (yuqorida va blok yonida avatar),
+  sarlavha, sidebar, jadval, a'zolar va huquqlar boshqa oynalarda o'zi yangilanishi, internetsiz yozganini saqlab qolish.
 
 ## Keyingi bosqichlar
 
 Egasi 2026-12-28 da kengaytirdi: Notion'ning pullik va AI bo'lmagan hamma qismi kerak. Tartib:
 
-1. Birga tahrirlash (real vaqtda).
-2. Rasm va fayllar: bloklar va Files ustuni.
-3. Database ko'rinishlari (Board, Calendar va boshqalar), Group, Person ustuni, qatorni nusxalash, muddat eslatmalari.
-4. Prodga chiqish: deploy, domen, pochta xizmati, zaxira nusxa, workspace va hisobni o'chirish.
+1. Rasm va fayllar: bloklar va Files ustuni.
+2. Database ko'rinishlari (Board, Calendar va boshqalar), Group, Person ustuni, qatorni nusxalash, muddat eslatmalari.
+3. Prodga chiqish: deploy, domen, pochta xizmati, zaxira nusxa, workspace va hisobni o'chirish.
 
 ## Hozircha kerak emas
 

@@ -5,6 +5,7 @@ import { ChevronsRight, Maximize2, MoreHorizontal } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useEffectEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { PeopleHere } from '@/features/live/people-here';
 import { PageActions } from '@/features/pages/page-actions';
 import { PageBody } from '@/features/pages/page-body';
 import { pageTitle } from '@/features/pages/page-tree';
@@ -38,6 +39,7 @@ export function RowPeek({ page, pages, onClose }: Props) {
           </Link>
         </Button>
         <span className="flex-1" />
+        <PeopleHere pageId={page.id} />
         <PageActions page={page}>
           <Button variant="ghost" size="icon" aria-label="Page actions">
             <MoreHorizontal />

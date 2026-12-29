@@ -8,16 +8,12 @@ import {
   Param,
   Patch,
   Post,
-  Put,
-  UseInterceptors,
 } from '@nestjs/common';
 import {
   type CreatePageCommand,
   createPageSchema,
   type MovePageInput,
   movePageSchema,
-  type SavePageContentInput,
-  savePageContentSchema,
   type UpdatePageInput,
   updatePageSchema,
   type UserDto,
@@ -27,17 +23,12 @@ import {
   OptionalAuth,
   ViewerId,
 } from '../../../shared/presentation/auth.decorators.js';
-import { LargeJsonBody } from '../../../shared/presentation/large-json-body.js';
 import { IdPipe, ZodPipe } from '../../../shared/presentation/zod.pipe.js';
-import { PageContentService } from '../application/page-content.service.js';
 import { PageService } from '../application/page.service.js';
 
 @Controller()
 export class PageController {
-  constructor(
-    @Inject(PageService) private readonly pages: PageService,
-    @Inject(PageContentService) private readonly contents: PageContentService,
-  ) {}
+  constructor(@Inject(PageService) private readonly pages: PageService) {}
 
   @Get('workspaces/:workspaceId/pages')
   list(@Param('workspaceId', IdPipe) workspaceId: string, @CurrentUser() user: UserDto) {
@@ -77,22 +68,6 @@ export class PageController {
     @CurrentUser() user: UserDto,
   ) {
     return this.pages.update(id, input, user.id);
-  }
-
-  @Get('pages/:id/content')
-  @OptionalAuth()
-  content(@Param('id', IdPipe) id: string, @ViewerId() viewerId: string | null) {
-    return this.contents.get(id, viewerId);
-  }
-
-  @Put('pages/:id/content')
-  @UseInterceptors(LargeJsonBody('5mb'))
-  saveContent(
-    @Param('id', IdPipe) id: string,
-    @Body(new ZodPipe(savePageContentSchema)) input: SavePageContentInput,
-    @CurrentUser() user: UserDto,
-  ) {
-    return this.contents.save(id, input, user.id);
   }
 
   @Post('pages/:id/move')

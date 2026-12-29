@@ -3,7 +3,7 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tansta
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
-import { api } from '@/lib/api-client';
+import { api, isDenied } from '@/lib/api-client';
 import { pageHref, workspaceHref } from '@/lib/routes';
 import { useUiStore } from '@/lib/ui-store';
 import { editDraft, settleDraft, useDrafts, withDraft } from './page-drafts';
@@ -70,6 +70,13 @@ export async function patchCachedPage(
     client.cancelQueries({ queryKey: listKey(page.workspaceId) }),
     client.cancelQueries({ queryKey: pageKey(page.id) }),
   ]);
+  client.setQueryData<PageDto[]>(listKey(page.workspaceId), (list) => list?.map(patch));
+  client.setQueryData<PageDto>(pageKey(page.id), (cached) => cached && patch(cached));
+}
+
+/** Matn yozilgan vaqt. Ketayotgan so'rovlarga tegmaydi: ular bilan kelgan boshqa o'zgarish yo'qolmasin. */
+export function setCachedUpdatedAt(client: QueryClient, page: PageDto, updatedAt: string) {
+  const patch = (p: PageDto) => (p.id === page.id ? { ...p, updatedAt } : p);
   client.setQueryData<PageDto[]>(listKey(page.workspaceId), (list) => list?.map(patch));
   client.setQueryData<PageDto>(pageKey(page.id), (cached) => cached && patch(cached));
 }
@@ -158,12 +165,15 @@ export function useUpdatePage(page: PageDto) {
       settleDraft(page.id, draft);
       toast.dismiss(toastId);
     },
-    onError: (error) =>
+    onError: (error, draft) => {
+      // Shu orada huquq olingan yoki sahifa Trash'ga tushgan: qayta urinish foydasiz, server qiymati qoladi
+      if (isDenied(error)) return settleDraft(page.id, draft);
       toast.error(error.message, {
         id: toastId,
         duration: Infinity,
         action: { label: 'Retry', onClick: save },
-      }),
+      });
+    },
     onSettled: () => void refreshPage(client, page),
   });
   return { edit, save };

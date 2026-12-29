@@ -1,30 +1,5 @@
-import {
-  BlockNoteSchema,
-  createExtension,
-  createHeadingBlockSpec,
-  defaultBlockSpecs,
-} from '@blocknote/core';
+import { createExtension } from '@blocknote/core';
 import { en } from '@blocknote/core/locales';
-
-// Fayl bloklari (rasm, video, audio) saqlash joyi paydo bo'lgach qo'shiladi
-const { paragraph, bulletListItem, numberedListItem, checkListItem, toggleListItem } =
-  defaultBlockSpecs;
-const { quote, codeBlock, divider, table } = defaultBlockSpecs;
-
-export const editorSchema = BlockNoteSchema.create({
-  blockSpecs: {
-    paragraph,
-    heading: createHeadingBlockSpec({ levels: [1, 2, 3, 4] }),
-    bulletListItem,
-    numberedListItem,
-    checkListItem,
-    toggleListItem,
-    quote,
-    codeBlock,
-    divider,
-    table,
-  },
-});
 
 /** Notion'da ">" toggle ochadi; BlockNote'da u iqtibos edi (iqtibos uchun `"` qoladi). */
 export const toggleShortcut = createExtension({

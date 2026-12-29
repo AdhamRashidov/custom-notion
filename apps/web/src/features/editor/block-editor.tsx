@@ -2,7 +2,9 @@
 
 import '@blocknote/shadcn/style.css';
 import './editor.css';
-import type { ContentBlock, PageKind } from '@nova/shared';
+import { withCollaboration } from '@blocknote/core/yjs';
+import { CONTENT_FRAGMENT, type PageKind } from '@nova/shared';
+import { editorSchema } from '@nova/shared/editor-schema';
 import {
   BasicTextStyleButton,
   BlockTypeSelect,
@@ -17,20 +19,27 @@ import {
   useEditorState,
 } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
-import { type ReactNode, type Ref, useImperativeHandle } from 'react';
+import { type ReactNode, type Ref, useImperativeHandle, useRef } from 'react';
+import type { Doc } from 'yjs';
+import { EDITOR_ATTRIBUTE } from '@/features/live/block-element';
+import { BlockPeople } from '@/features/live/block-people';
+import { useKeepCaret } from '@/features/live/use-keep-caret';
+import { useKeepOthersText } from '@/features/live/use-keep-others-text';
+import { useSharedBlocks } from '@/features/live/use-shared-blocks';
+import { useMyPlace } from '@/features/live/use-my-place';
 import { duplicateShortcut, turnIntoItems } from './block-actions';
 import { BlockMenu } from './block-menu';
-import type { ContentSession } from './content-session';
 import { rejectDroppedFiles, rejectPastedFiles } from './reject-files';
-import { editorDictionary, editorSchema, toggleShortcut } from './schema';
+import { editorDictionary, toggleShortcut } from './schema';
 import { SlashMenu } from './slash-menu';
 import { useEditorTheme } from './use-editor-theme';
-import { useAutosave } from './use-page-content';
 
 export type EditorHandle = { focus: () => void };
 
 type Props = {
-  session: ContentSession;
+  pageId: string;
+  /** Sahifani ochganlarning umumiy hujjati: yozilgani o'zi saqlanadi va boshqalarga boradi */
+  doc: Doc;
   editable: boolean;
   emptyState?: ReactNode;
   onCreatePage: (kind: PageKind) => void;
@@ -51,39 +60,52 @@ const Toolbar = () => (
 );
 const BlockSideMenu = () => <SideMenu dragHandleMenu={BlockMenu} />;
 
-export default function BlockEditor({ session, editable, emptyState, onCreatePage, ref }: Props) {
+export default function BlockEditor(props: Props) {
+  const { pageId, doc, editable, emptyState, onCreatePage, ref } = props;
   const theme = useEditorTheme();
-  const editor = useCreateBlockNote({
-    schema: editorSchema,
-    dictionary: editorDictionary,
-    extensions: [toggleShortcut, duplicateShortcut],
-    // Bloklarni shu muharrirning o'zi yozgan; server ularni o'zgartirmaydi
-    initialContent: session.blocks.length ? (session.blocks as never) : undefined,
-    domAttributes: { editor: { 'aria-label': 'Page content' } },
-    pasteHandler: rejectPastedFiles,
-  });
-  const scheduleSave = useAutosave(session, () => editor.document as ContentBlock[]);
+  const container = useRef<HTMLDivElement>(null);
+  const editor = useCreateBlockNote(
+    withCollaboration({
+      schema: editorSchema,
+      dictionary: editorDictionary,
+      extensions: [toggleShortcut, duplicateShortcut],
+      collaboration: {
+        fragment: doc.getXmlFragment(CONTENT_FRAGMENT),
+        user: { name: '', color: '' }, // kursorlar o'rniga blok yonidagi avatarlar: `BlockPeople`
+      },
+      domAttributes: { editor: { 'aria-label': 'Page content' } },
+      pasteHandler: rejectPastedFiles,
+    }),
+  );
+  useMyPlace(pageId, container);
+  useSharedBlocks(editor);
+  useKeepCaret(editor, doc, pageId);
+  useKeepOthersText(doc);
   useImperativeHandle(ref, () => ({ focus: () => editor.focus() }), [editor]);
 
   const isEmpty = useEditorState({ editor, selector: (state) => state.editor.isEmpty });
 
   return (
-    <>
+    <div ref={container} className="relative" {...{ [EDITOR_ATTRIBUTE]: pageId }}>
+      <BlockPeople pageId={pageId} container={container} />
       <BlockNoteView
         editor={editor}
         editable={editable}
         theme={theme}
-        onChange={scheduleSave}
         onDropCapture={rejectDroppedFiles}
         formattingToolbar={false}
         sideMenu={false}
         slashMenu={false}
       >
-        <FormattingToolbarController formattingToolbar={Toolbar} />
-        <SideMenuController sideMenu={BlockSideMenu} />
-        <SlashMenu onCreatePage={onCreatePage} />
+        {editable && (
+          <>
+            <FormattingToolbarController formattingToolbar={Toolbar} />
+            <SideMenuController sideMenu={BlockSideMenu} />
+            <SlashMenu onCreatePage={onCreatePage} />
+          </>
+        )}
       </BlockNoteView>
       {editable && isEmpty && emptyState}
-    </>
+    </div>
   );
 }

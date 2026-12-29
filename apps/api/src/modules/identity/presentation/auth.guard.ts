@@ -7,14 +7,13 @@ import {
   IS_OPTIONAL_AUTH,
   IS_PUBLIC,
 } from '../../../shared/presentation/auth.decorators.js';
-import { SessionService } from '../application/session.service.js';
-import { readTokens } from './auth-cookies.js';
+import { RequestAuthenticator } from '../../../shared/presentation/request-authenticator.js';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
     @Inject(Reflector) private readonly reflector: Reflector,
-    @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(RequestAuthenticator) private readonly requests: RequestAuthenticator,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -22,7 +21,7 @@ export class AuthGuard implements CanActivate {
       this.reflector.getAllAndOverride<boolean>(key, [ctx.getHandler(), ctx.getClass()]);
     if (has(IS_PUBLIC)) return true;
     const req = ctx.switchToHttp().getRequest<AuthenticatedRequest>();
-    const found = await this.sessions.authenticate(readTokens(req), req.get(ACTIVE_USER_HEADER));
+    const found = await this.requests.authenticate(req, req.get(ACTIVE_USER_HEADER));
     if (!found && has(IS_OPTIONAL_AUTH)) return true;
     if (!found) throw new UnauthenticatedError('Please log in');
     req.user = found.user;

@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { randomInt, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import type { PageDto, WorkspaceDto } from '@nova/shared';
+import type { PageDto, UserDto, WorkspaceDto } from '@nova/shared';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/bootstrap.js';
@@ -89,9 +89,11 @@ export async function signUp(
     }
     return (res.body as { data: T }).data;
   };
+  const { id } = await call<UserDto>('get', '/auth/me');
   const [workspace] = await call<WorkspaceDto[]>('get', '/workspaces');
   const base = `/workspaces/${workspace!.id}`;
   return {
+    id,
     agent,
     email,
     call,

@@ -18,8 +18,10 @@ import { DrizzleSessionRepository } from './infrastructure/drizzle-session.repos
 import { DrizzleUserRepository } from './infrastructure/drizzle-user.repository.js';
 import { OpenIdGoogleOAuth } from './infrastructure/openid-google-oauth.js';
 import { ScryptPasswordHasher } from './infrastructure/scrypt-password-hasher.js';
+import { RequestAuthenticator } from '../../shared/presentation/request-authenticator.js';
 import { AccountController } from './presentation/account.controller.js';
 import { AuthGuard } from './presentation/auth.guard.js';
+import { CookieAuthenticator } from './presentation/cookie-authenticator.js';
 import { SignInController } from './presentation/sign-in.controller.js';
 
 @Module({
@@ -36,7 +38,9 @@ import { SignInController } from './presentation/sign-in.controller.js';
     { provide: AuthCodeRepository, useClass: DrizzleAuthCodeRepository },
     { provide: PasswordHasher, useClass: ScryptPasswordHasher },
     { provide: GoogleOAuth, useClass: OpenIdGoogleOAuth },
+    { provide: RequestAuthenticator, useClass: CookieAuthenticator },
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
+  exports: [RequestAuthenticator],
 })
 export class IdentityModule {}

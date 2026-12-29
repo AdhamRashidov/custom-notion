@@ -7,6 +7,7 @@ import {
   type PageDto,
   type UpdatePageInput,
 } from '@nova/shared';
+import { Changes } from '../../../shared/application/changes.js';
 import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
 import { NotFoundError, RuleViolationError } from '../../../shared/domain/domain-error.js';
 import { WorkspaceService } from '../../workspace/application/workspace.service.js';
@@ -25,6 +26,7 @@ export class PageService {
     @Inject(PageAccessService) private readonly access: PageAccessService,
     @Inject(AccessKeeperService) private readonly keeper: AccessKeeperService,
     @Inject(WorkspaceService) private readonly workspaces: WorkspaceService,
+    @Inject(Changes) private readonly changes: Changes,
     @Inject(UnitOfWork) private readonly uow: UnitOfWork,
   ) {}
 
@@ -75,6 +77,7 @@ export class PageService {
       const { id, workspaceAccess } = page.snapshot;
       await this.pages.add(page);
       if (workspaceAccess === 'none') await this.grants.save(grantAll(id, [email], 'full'));
+      this.changes.publish({ workspaceId, change: { kind: 'pages' } });
       return this.get(id, userId);
     });
   }
@@ -187,7 +190,10 @@ export class PageService {
     const { page } = await this.access.open(id, userId, needed);
     return this.uow.run(async () => {
       await this.pages.lockTree(page.snapshot.workspaceId);
-      return work(await this.access.open(id, userId, needed));
+      const result = await work(await this.access.open(id, userId, needed));
+      // Joyi yoki trash holati o'zgarsa, kim nima qila olishi ham o'zgaradi
+      this.changes.publish({ workspaceId: page.snapshot.workspaceId, change: { kind: 'access' } });
+      return result;
     });
   }
 
@@ -210,7 +216,8 @@ export class PageService {
   private async write(dto: PageDto, changes: UpdatePageInput): Promise<PageDto> {
     const page = await this.pages.edit(dto.id, changes);
     if (!page) throw pageInTrashError();
-    const { kind, title, icon, updatedAt } = page.snapshot;
+    const { workspaceId, kind, title, icon, updatedAt } = page.snapshot;
+    this.changes.publish({ workspaceId, change: { kind: 'pages' } });
     return { ...dto, kind, title, icon, updatedAt: updatedAt.toISOString() };
   }
 

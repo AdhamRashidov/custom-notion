@@ -4,6 +4,7 @@ export * from './auth.js';
 export * from './workspace.js';
 export * from './access.js';
 export * from './page.js';
-export * from './content.js';
 export * from './database.js';
 export * from './property-value.js';
+export * from './live.js';
+export { insertNear, replayEdit } from './text-merge.js';

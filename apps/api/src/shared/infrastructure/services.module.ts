@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { env } from '../../config/env.js';
+import { Changes } from '../application/changes.js';
 import { Mailer } from '../application/mailer.js';
 import { RateLimiter } from '../application/rate-limiter.js';
 import { WebUrl } from '../application/web-url.js';
@@ -10,6 +11,7 @@ import { SmtpMailer } from './smtp-mailer.js';
 @Global()
 @Module({
   providers: [
+    Changes,
     { provide: Mailer, useClass: SmtpMailer },
     { provide: RateLimiter, useClass: DrizzleRateLimiter },
     {
@@ -17,6 +19,6 @@ import { SmtpMailer } from './smtp-mailer.js';
       useValue: { to: (path) => new URL(path, env.WEB_URL).href } satisfies WebUrl,
     },
   ],
-  exports: [Mailer, RateLimiter, WebUrl],
+  exports: [Changes, Mailer, RateLimiter, WebUrl],
 })
 export class ServicesModule {}

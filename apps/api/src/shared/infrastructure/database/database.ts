@@ -6,6 +6,7 @@ import { env } from '../../../config/env.js';
 import { UnitOfWork } from '../../application/unit-of-work.js';
 import * as schema from './schema.js';
 
+type Transaction = { client: Db; onCommit: (() => void)[] };
 type Db = Pick<
   NodePgDatabase<typeof schema>,
   'select' | 'insert' | 'update' | 'delete' | 'execute'
@@ -16,16 +17,25 @@ export class Database extends UnitOfWork implements OnApplicationShutdown {
   private readonly logger = new Logger(Database.name);
   private readonly pool = this.createPool();
   private readonly root = drizzle(this.pool, { schema });
-  private readonly tx = new AsyncLocalStorage<Db>();
+  private readonly tx = new AsyncLocalStorage<Transaction>();
 
   /** Ochiq tranzaksiya bo'lsa o'sha, aks holda oddiy ulanish. */
   get client(): Db {
-    return this.tx.getStore() ?? this.root;
+    return this.tx.getStore()?.client ?? this.root;
   }
 
-  run<T>(work: () => Promise<T>): Promise<T> {
+  async run<T>(work: () => Promise<T>): Promise<T> {
     if (this.tx.getStore()) return work();
-    return this.root.transaction((tx) => this.tx.run(tx, work));
+    const onCommit: Transaction['onCommit'] = [];
+    const result = await this.root.transaction((client) => this.tx.run({ client, onCommit }, work));
+    for (const notify of onCommit) notify();
+    return result;
+  }
+
+  afterCommit(work: () => void): void {
+    const tx = this.tx.getStore();
+    if (tx) tx.onCommit.push(work);
+    else work();
   }
 
   async onApplicationShutdown(): Promise<void> {

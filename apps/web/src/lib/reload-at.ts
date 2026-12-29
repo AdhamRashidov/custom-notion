@@ -1,12 +1,12 @@
-let target: string | null = null;
+let isLeaving = false;
 
 /**
- * Manzilni to'liq qayta yuklab ochadi: xotiradagi barcha foydalanuvchi ma'lumoti tozalanadi. Sessiya
- * tugaganda bir nechta so'rov birdan shu yerga keladi: takrori boshlangan o'tishni uzib qo'ymaydi.
+ * Manzilni to'liq qayta yuklab ochadi: xotiradagi barcha foydalanuvchi ma'lumoti tozalanadi. Chiqilganda
+ * sessiyasi tugagan so'rovlar ham birdan shu yerga keladi: birinchi boshlangan o'tish qoladi.
  */
 export function reloadAt(path: string): void {
-  if (path === target) return;
-  target = path;
-  window.setTimeout(() => (target = null), 1000); // o'tish bekor qilingan bo'lishi mumkin
+  if (isLeaving) return;
+  isLeaving = true;
+  window.setTimeout(() => (isLeaving = false), 1000); // o'tish bekor qilingan bo'lishi mumkin
   window.location.assign(path);
 }

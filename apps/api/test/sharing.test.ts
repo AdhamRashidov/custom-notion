@@ -9,6 +9,7 @@ import type {
 } from '@nova/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { browser, newEmail, signUp, startApp, type TestApp } from './helpers.js';
+import { tryToWrite } from './live-client.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -70,7 +71,7 @@ describe('sahifani ulashish', () => {
     expect(await ids(guest)).toHaveLength(2);
     for (const id of [parent.id, other.id]) {
       await guest.call('get', `/pages/${id}`, undefined, 404);
-      await guest.call('get', `/pages/${id}/content`, undefined, 404);
+      expect(await tryToWrite(t, id, guest)).toBe('gone');
     }
     const spaces = await guest.call<WorkspaceDto[]>('get', '/workspaces');
     expect(spaces.find((w) => w.id === owner.workspace.id)).toMatchObject({
@@ -99,12 +100,10 @@ describe('sahifani ulashish', () => {
     const { owner, guest, base, share, person } = await setup();
     const page = await owner.createPage('A');
     await share(page.id, [guest.email], 'view');
-    const attempts = async (expected: number[]) => {
-      const { version } = await owner.call<{ version: number }>('get', `/pages/${page.id}/content`);
-      const blocks = [{ id: String(version), type: 'paragraph' }];
-      const requests: ['patch' | 'put' | 'post', string, object][] = [
+    const attempts = async (content: 'accepted' | 'refused', expected: number[]) => {
+      expect(await tryToWrite(t, page.id, guest)).toBe(content);
+      const requests: ['patch' | 'post', string, object][] = [
         ['patch', `/pages/${page.id}`, { title: 'B' }],
-        ['put', `/pages/${page.id}/content`, { blocks, version }],
         ['post', `${base}/pages`, { parentId: page.id }],
         ['patch', `/pages/${page.id}/share`, { web: false }],
         ['post', `/pages/${page.id}/trash`, {}],
@@ -115,15 +114,15 @@ describe('sahifani ulashish', () => {
       }
       expect(statuses).toEqual(expected);
     };
-    await attempts([403, 403, 403, 403, 403]);
+    await attempts('refused', [403, 403, 403, 403]);
     await person(page.id, guest.email, 'content');
-    await attempts([200, 200, 201, 403, 403]);
+    await attempts('accepted', [200, 201, 403, 403]);
     await person(page.id, guest.email, 'edit');
-    await attempts([200, 200, 201, 403, 200]);
+    await attempts('accepted', [200, 201, 403, 200]);
     await guest.call('delete', `/pages/${page.id}`, undefined, 403);
     await guest.call('post', `/pages/${page.id}/restore`);
     await person(page.id, guest.email, 'full');
-    await attempts([200, 200, 201, 200, 200]);
+    await attempts('accepted', [200, 201, 200, 200]);
   });
 
   it("'content' jadval qatorini to'ldiradi, tuzilishiga tegmaydi", async () => {
@@ -283,8 +282,7 @@ describe("a'zoning alohida huquqi", () => {
     await share(page.id, [member.email], 'view');
     expect(await levels()).toEqual(['view', 'view', 'full']);
     await member.call('patch', `/pages/${page.id}`, { title: 'X' }, 403);
-    const body = { blocks: [], version: 0 };
-    await member.call('put', `/pages/${child.id}/content`, body, 403);
+    expect(await tryToWrite(t, child.id, member)).toBe('refused');
     await member.call('post', `/pages/${page.id}/trash`, undefined, 403);
     await person(page.id, member.email, 'full', member, 403);
     // Ko'chirish cheklovni bekor qilmaydi
@@ -336,12 +334,13 @@ describe('havola orqali ochiq sahifa', () => {
     await configure(page.id, { web: true });
     for (const id of [page.id, child.id]) {
       expect(await status(`/pages/${id}`)).toBe(200);
-      expect(await status(`/pages/${id}/content`)).toBe(200);
+      expect(await tryToWrite(t, id)).toBe('refused');
     }
     const listed = await owner.call<PageDto[]>('get', `${base}/pages`);
     const open = listed.filter((p) => p.isPublic).map((p) => p.id);
     expect(open.sort()).toEqual([page.id, child.id].sort());
     expect(await status(`/pages/${secret.id}`)).toBe(401);
+    expect(await tryToWrite(t, secret.id)).toBe('gone');
     expect(await status(`/pages/${page.id}/share`)).toBe(401);
     expect(await status(`${base}/pages`)).toBe(401);
     const res = await anonymous.get(`/api/v1/pages/${child.id}/surroundings`).expect(200);

@@ -1,13 +1,15 @@
 'use client';
 
-import { allows, type PageDto } from '@nova/shared';
+import type { PageDto } from '@nova/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
-import type { ReactNode, Ref } from 'react';
+import { type ReactNode, type Ref, useEffect } from 'react';
+import { toast } from 'sonner';
 import { ErrorState } from '@/components/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useCreatePage } from '@/features/pages/use-pages';
+import { roomOf, usePageRoom } from '@/features/live/use-page-room';
+import { setCachedUpdatedAt, useCreatePage } from '@/features/pages/use-pages';
 import type { EditorHandle } from './block-editor';
-import { useContentSession, usePageContent } from './use-page-content';
 
 const EditorSkeleton = () => (
   <div aria-busy className="space-y-4 py-2">
@@ -21,7 +23,6 @@ const BlockEditor = dynamic(() => import('./block-editor'), {
   ssr: false,
   loading: EditorSkeleton,
 });
-const BlockView = dynamic(() => import('./block-view'), { ssr: false, loading: EditorSkeleton });
 
 type Props = {
   page: PageDto;
@@ -30,33 +31,45 @@ type Props = {
   ref?: Ref<EditorHandle>;
 };
 
-export function PageEditor(props: Props) {
-  // Trash'dagi sahifada ham: ungacha yozilgani sessiyada saqlanib turadi
-  if (allows(props.page.access, 'content')) return <EditableContent {...props} />;
-  return <ReadOnlyContent pageId={props.page.id} />;
-}
-
-function EditableContent({ page, emptyState, ref }: Props) {
-  const { data: session, error, dataUpdatedAt, refetch } = useContentSession(page.id);
+export function PageEditor({ page, emptyState, ref }: Props) {
+  const { status, doc, mode, savedAt, isTooLarge } = usePageRoom(page.id);
   const create = useCreatePage(page.workspaceId);
-  if (!session && error) return <ErrorState error={error} onRetry={() => void refetch()} />;
-  if (!session) return <EditorSkeleton />;
+  const client = useQueryClient();
+
+  useEffect(() => {
+    if (savedAt) setCachedUpdatedAt(client, page, savedAt);
+    // Faqat yangi yozuvda: sahifaning boshqa o'zgarishlari vaqtni orqaga qaytarmasin
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedAt]);
+  useEffect(() => {
+    const id = `too-large-${page.id}`;
+    if (isTooLarge) {
+      toast.error('This page is too large to save. Undo or delete some content.', {
+        id,
+        duration: Infinity,
+      });
+    }
+    return () => void toast.dismiss(id);
+  }, [isTooLarge, page.id]);
+
+  if (status === 'gone') {
+    return (
+      <ErrorState
+        error={new Error('This page is no longer available')}
+        onRetry={roomOf(page.id).retry}
+      />
+    );
+  }
+  if (status === 'opening') return <EditorSkeleton />;
   return (
     <BlockEditor
-      // Kontent qayta yuklansa muharrir yangi bloklar bilan boshidan quriladi
-      key={dataUpdatedAt}
+      key={doc.guid}
       ref={ref}
-      session={session}
-      editable={!page.trashedAt}
+      pageId={page.id}
+      doc={doc}
+      editable={mode === 'edit' && !page.trashedAt}
       emptyState={emptyState}
       onCreatePage={(kind) => create.mutate({ parentId: page.id, kind })}
     />
   );
-}
-
-function ReadOnlyContent({ pageId }: { pageId: string }) {
-  const { data, error, refetch } = usePageContent(pageId);
-  if (!data && error) return <ErrorState error={error} onRetry={() => void refetch()} />;
-  if (!data) return <EditorSkeleton />;
-  return <BlockView key={data.version} blocks={data.blocks} />;
 }

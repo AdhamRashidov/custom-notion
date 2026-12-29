@@ -18,11 +18,13 @@ import { reloadAt } from '@/lib/reload-at';
 
 const ME = ['me'];
 const SESSIONS = ['sessions'];
+export const LOGOUT = ['logout'];
 /** Xato toast'da emas, formaning o'zida ko'rsatiladi. */
 const inline = { inlineError: true };
 
-export function useMe() {
+export function useMe(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ME,
     queryFn: async () => {
       const me = await api<UserDto>('GET', '/auth/me');
@@ -136,6 +138,7 @@ export function useSwitchAccount() {
 /** Boshqa hisoblar ochiq bo'lsa ulardan biriga, bo'lmasa login sahifasiga o'tadi. */
 export function useLogout() {
   return useMutation({
+    mutationKey: LOGOUT,
     mutationFn: (scope: 'current' | 'all') =>
       api<null>('POST', scope === 'all' ? '/auth/logout/all' : '/auth/logout'),
     onSuccess: () => reloadAt('/'),

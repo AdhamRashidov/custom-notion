@@ -7,6 +7,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./editor-schema": {
+      "types": "./dist/editor-schema.d.ts",
+      "default": "./dist/editor-schema.js"
     }
   },
   "types": "./dist/index.d.ts",
@@ -16,6 +20,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@blocknote/core": "^0.59.0",
+    "yjs": "^13.6.33",
     "zod": "^4.6.7"
   }
 }

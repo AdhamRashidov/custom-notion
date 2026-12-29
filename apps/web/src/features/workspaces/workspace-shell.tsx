@@ -3,7 +3,9 @@
 import { useParams, usePathname } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
 import { AuthSkeleton } from '@/features/auth/auth-shell';
-import { useSaveContentOnExit } from '@/features/editor/use-page-content';
+import { useMe } from '@/features/auth/use-auth';
+import { useLiveUpdates } from '@/features/live/use-live-updates';
+import { useKeepUnsentOnExit } from '@/features/live/use-page-room';
 import { useSaveOnExit } from '@/features/pages/use-pages';
 import { SharedPage } from '@/features/sharing/shared-page';
 import { Sidebar } from '@/features/sidebar/sidebar';
@@ -29,7 +31,8 @@ export function WorkspaceShell({
     if (access === 'member') setLastWorkspace(workspaceId);
   }, [access, workspaceId, setLastWorkspace]);
   useSaveOnExit();
-  useSaveContentOnExit();
+  useKeepUnsentOnExit();
+  useLiveUpdates({ userId: useMe().data?.id, workspaceId });
   // Telefonda sidebar kontent ustida ochiladi: sahifa tanlangach yopiladi
   useEffect(() => {
     if (isMobile) closeSidebar();

@@ -3,6 +3,8 @@
 import type { PageDto } from '@nova/shared';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
+import { useMe } from '@/features/auth/use-auth';
+import { useLiveUpdates } from '@/features/live/use-live-updates';
 import { ErrorState } from '@/components/error-state';
 import { Button } from '@/components/ui/button';
 import { Breadcrumb } from '@/features/pages/breadcrumb';
@@ -16,6 +18,8 @@ type Props = { pageId: string; isSignedIn: boolean };
 
 /** Havola orqali ochiq sahifa: workspace'da bo'lmagan yoki umuman kirmagan odam ko'radi. */
 export function SharedPage({ pageId, isSignedIn }: Props) {
+  const { data: me } = useMe(isSignedIn);
+  useLiveUpdates({ userId: isSignedIn ? me?.id : null, workspaceId: null });
   const { data, error, refetch } = useQuery({
     queryKey: ['surroundings', pageId],
     queryFn: () => api<PageDto[]>('GET', `/pages/${pageId}/surroundings`),

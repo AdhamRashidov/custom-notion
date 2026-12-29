@@ -9,6 +9,7 @@ import type {
   SharePageResultDto,
   UserDto,
 } from '@nova/shared';
+import { Changes } from '../../../shared/application/changes.js';
 import { RateLimiter } from '../../../shared/application/rate-limiter.js';
 import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
 import { WebUrl } from '../../../shared/application/web-url.js';
@@ -36,6 +37,7 @@ export class ShareService {
     @Inject(InvitationMailer) private readonly invitations: InvitationMailer,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
     @Inject(WebUrl) private readonly web: WebUrl,
+    @Inject(Changes) private readonly changes: Changes,
     @Inject(UnitOfWork) private readonly uow: UnitOfWork,
   ) {}
 
@@ -135,6 +137,11 @@ export class ShareService {
       }
       await this.keeper.ensureManaged(page.snapshot.workspaceId, opened.viewer, id);
       const share = await this.describe(id, opened.viewer);
+      this.changes.publish({
+        workspaceId: page.snapshot.workspaceId,
+        change: { kind: 'access' },
+        emails: share.people.map(({ email }) => email),
+      });
       return { share, page: opened.page };
     });
   }

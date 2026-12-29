@@ -1,6 +1,5 @@
 import {
   ACCESS_LEVELS,
-  type ContentBlock,
   MEMBER_ROLES,
   PAGE_KINDS,
   type Property,
@@ -26,8 +25,16 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+/** BlockNote bloki: ichini faqat o'giruvchi biladi. */
+export type LegacyBlock = { id: string; type: string; [key: string]: unknown };
+
 /** Fractional index kalitlari bayt tartibida solishtirilishi shart, shuning uchun COLLATE "C". */
 const orderKey = customType<{ data: string }>({ dataType: () => 'text collate "C"' });
+
+const bytes = customType<{ data: Uint8Array; driverData: Buffer }>({
+  dataType: () => 'bytea',
+  toDriver: (value) => Buffer.from(value),
+});
 
 export const users = pgTable(
   'users',
@@ -198,8 +205,10 @@ export const pageContents = pgTable('page_contents', {
   pageId: uuid('page_id')
     .primaryKey()
     .references(() => pages.id, { onDelete: 'cascade' }),
-  // jsonb emas: u 1e308 kabi sonni 309 xonali qilib yozadi va 2 MB hujjat 100 MB ga aylanadi
-  blocks: json().$type<ContentBlock[]>().notNull(),
+  /** Yjs hujjati: tahrirlar tarixi bilan, shuning uchun bir vaqtdagi o'zgarishlar qo'shiladi. */
+  state: bytes(),
+  /** Birga tahrirlashdan oldingi format. `state` yozilgach o'qilmaydi. */
+  legacyBlocks: json('blocks').$type<LegacyBlock[]>(),
   version: integer().notNull(),
 });
 

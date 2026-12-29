@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { OnboardingInput, SetPasswordInput, UserDto, WorkspaceDto } from '@nova/shared';
+import { Changes } from '../../../shared/application/changes.js';
 import { RateLimiter } from '../../../shared/application/rate-limiter.js';
 import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
 import {
@@ -22,6 +23,7 @@ export class AccountService {
     @Inject(PasswordHasher) private readonly hasher: PasswordHasher,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
     @Inject(WorkspaceService) private readonly workspaces: WorkspaceService,
+    @Inject(Changes) private readonly changes: Changes,
     @Inject(UnitOfWork) private readonly uow: UnitOfWork,
   ) {}
 
@@ -58,6 +60,7 @@ export class AccountService {
       if (latest !== user.passwordHash) throw new ConflictError('Your password was just changed');
       await this.users.update(userId, { passwordHash });
       await this.sessions.removeOthers(userId, sessionId);
+      this.changes.publish({ signedOut: userId });
     });
     return toUserDto({ ...user, passwordHash });
   }

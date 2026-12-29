@@ -57,6 +57,13 @@
       "when": 1798533149913,
       "tag": "0007_sharing",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798540597144,
+      "tag": "0008_live_content",
+      "breakpoints": true
     }
   ]
 }
