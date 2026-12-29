@@ -27,7 +27,7 @@ export class AccessPath {
 
   constructor(
     path: Page[],
-    private readonly grantsOf: (pageId: string) => Grant[],
+    private readonly grantsOf: (pageId: string) => GrantsByEmail,
   ) {
     const boundary = path.findIndex((page) => page.snapshot.workspaceAccess === 'none');
     this.pages = boundary === -1 ? path : path.slice(0, boundary + 1);
@@ -58,48 +58,84 @@ export class AccessPath {
   get grants(): InheritedGrant[] {
     const nearest = new Map<string, InheritedGrant>();
     for (const [depth, page] of this.pages.entries()) {
-      for (const grant of this.grantsOf(page.snapshot.id)) {
+      for (const grant of this.grantsOf(page.snapshot.id).values()) {
         if (!nearest.has(grant.email)) nearest.set(grant.email, { ...grant, isOwn: depth === 0 });
       }
     }
     return [...nearest.values()];
   }
 
+  /** Sahifani boshqara oladigan a'zo bormi. Mehmon hisobga kirmaydi: u workspace'dan tashqari odam. */
+  isManagedBy(memberEmails: Set<string>): boolean {
+    return (
+      this.workspaceAccess === 'full' ||
+      this.grants.some(({ email, level }) => level === 'full' && memberEmails.has(email))
+    );
+  }
+
   /** Workspace ichidagi huquq. Havola orqali ochiqlik (`webSource`) bunga kirmaydi. */
   resolve(viewer: Viewer): PageAccess | null {
     if (!viewer) return null;
-    const { grants, workspaceAccess } = this;
-    const own = grants.find((grant) => grant.email === viewer.email)?.level ?? null;
+    const { workspaceAccess } = this;
+    const own = this.nearestLevel(viewer.email);
     const asMember = viewer.isMember && workspaceAccess !== 'none' ? workspaceAccess : null;
     const level = highest([own, asMember]);
     if (!level) return null;
     if (asMember) return { level, section: 'workspace' };
-    return { level, section: viewer.isMember && grants.length === 1 ? 'private' : 'shared' };
+    const isAlone = viewer.isMember && !this.hasOthers(viewer.email);
+    return { level, section: isAlone ? 'private' : 'shared' };
+  }
+
+  private nearestLevel(email: string): AccessLevel | null {
+    for (const page of this.pages) {
+      const grant = this.grantsOf(page.snapshot.id).get(email);
+      if (grant) return grant.level;
+    }
+    return null;
+  }
+
+  private hasOthers(email: string): boolean {
+    return this.pages.some(({ snapshot }) => {
+      const grants = this.grantsOf(snapshot.id);
+      return grants.size > (grants.has(email) ? 1 : 0);
+    });
   }
 }
+
+type GrantsByEmail = ReadonlyMap<string, Grant>;
+const NO_GRANTS: GrantsByEmail = new Map();
 
 /** Bir nechta sahifaning huquqlari bitta o'qilgan ro'yxatdan hisoblanadi. */
 export class AccessTree {
   private readonly pages: Map<string, Page>;
-  private readonly grants = new Map<string, Grant[]>();
+  private readonly grants = new Map<string, Map<string, Grant>>();
 
   constructor(pages: Page[], grants: Grant[]) {
     this.pages = new Map(pages.map((page) => [page.snapshot.id, page]));
-    for (const grant of grants) {
-      const list = this.grants.get(grant.pageId);
-      if (list) list.push(grant);
-      else this.grants.set(grant.pageId, [grant]);
+    for (const grant of grants) this.add(grant);
+  }
+
+  add(grant: Grant): void {
+    const list = this.grants.get(grant.pageId) ?? new Map<string, Grant>();
+    this.grants.set(grant.pageId, list.set(grant.email, grant));
+  }
+
+  find(id: string | null): Page | undefined {
+    return id ? this.pages.get(id) : undefined;
+  }
+
+  /** Sahifaning o'zidan ma'lum eng yuqori otasigacha. */
+  line(page: Page): Page[] {
+    const line: Page[] = [];
+    let current: Page | undefined = page;
+    while (current) {
+      line.push(current);
+      current = this.find(current.snapshot.parentId);
     }
+    return line;
   }
 
   path(page: Page): AccessPath {
-    const path: Page[] = [];
-    let current: Page | undefined = page;
-    while (current) {
-      path.push(current);
-      const { parentId }: { parentId: string | null } = current.snapshot;
-      current = parentId ? this.pages.get(parentId) : undefined;
-    }
-    return new AccessPath(path, (pageId) => this.grants.get(pageId) ?? []);
+    return new AccessPath(this.line(page), (pageId) => this.grants.get(pageId) ?? NO_GRANTS);
   }
 }

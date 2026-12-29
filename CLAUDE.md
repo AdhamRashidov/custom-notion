@@ -57,8 +57,11 @@ Buyruqlar va tuzilma: [README.md](README.md). Nima quriladi, nima yo'q: [docs/SC
 - Darajalar: `view < content < edit < full`. Eng yaqin sozlama ustun; `workspace_access = 'none'` merosni uzadi.
   Workspace egasi ham begona shaxsiy sahifani ko'rmaydi.
 - Alohida huquq email bo'yicha (`page_grants`): hisobi yo'q odam o'sha email bilan kirgach ishlaydi.
-- Sahifa otasidan ajralsa (`detach`) amaldagi huquqlar o'ziga ko'chiriladi: joy almashishi uni hech kimga ochib bermaydi.
-- Har bir sahifada `full` huquqli, qo'shilgan odam qoladi. A'zo ketsa yolg'iz boshqargan sahifalari egasiga o'tadi.
+- Daraxt yoki a'zolar o'zgarganda `AccessKeeperService` ishlaydi: `detach` (otasidan ajralganda huquqlar o'ziga ko'chadi),
+  `absorb` (ota beradigan takror huquqlar olinadi), `ensureManaged` (ichki sahifalarda ham `full` huquqli a'zo qoladi).
+  Mehmon boshqaruvchi hisoblanmaydi. A'zo ketsa yolg'iz boshqargan sahifalari egasiga o'tadi (`onDeparture`).
+- Sahifani boshqa otaga ko'chirish `full` talab qiladi: joy bilan huquqlar ham almashadi.
+- O'chirayotgan odamga ko'rinmaydigan ichki sahifa o'chmaydi, ildizga chiqadi.
 - Mehmon = `guest` roli: `requireMember` uni rad etadi, `requireParticipant` qabul qiladi.
 - Havola orqali o'qish ro'yxatlarga kirmaydi. Marshrutda `@OptionalAuth()` va `@ViewerId()`; web'da `proxy.ts` kirmagan
   odamga shu manzilning o'zida `SharedPage` ni ko'rsatadi.

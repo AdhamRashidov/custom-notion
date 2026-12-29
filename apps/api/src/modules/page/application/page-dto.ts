@@ -2,19 +2,24 @@ import type { PageDto } from '@nova/shared';
 import type { PageAccess } from '../domain/access.js';
 import type { Page } from '../domain/page.js';
 
-/** `parentVisible`: ko'ruvchi ocholmaydigan otaning id'si berilmaydi, sahifa unga ildizdek ko'rinadi. */
-export function toDto(page: Page, access: PageAccess, parentVisible: boolean): PageDto {
+/** Ko'ruvchi ocholmaydigan otaning id'si berilmaydi: sahifa unga ildizdek ko'rinadi. */
+export function toDto(
+  page: Page,
+  access: PageAccess,
+  isVisible: (pageId: string) => boolean,
+): PageDto {
   const s = page.snapshot;
+  const visibleId = (id: string | null) => (id && isVisible(id) ? id : null);
   return {
     id: s.id,
     workspaceId: s.workspaceId,
-    parentId: parentVisible ? s.parentId : null,
+    parentId: visibleId(s.parentId),
     kind: s.kind,
     title: s.title,
     icon: s.icon,
     position: s.position,
     trashedAt: s.trashedAt?.toISOString() ?? null,
-    trashedRootId: s.trashedRootId,
+    trashedRootId: visibleId(s.trashedRootId),
     access: access.level,
     section: access.section,
     createdAt: s.createdAt.toISOString(),

@@ -8,6 +8,7 @@ export abstract class GrantRepository {
   /** Odamning avvalgi huquqi almashadi. */
   abstract save(grants: Grant[]): Promise<void>;
   abstract remove(pageId: string, email: string): Promise<void>;
+  abstract removeEverywhere(workspaceId: string, email: string): Promise<void>;
   abstract hasAny(workspaceId: string, email: string): Promise<boolean>;
 }
 

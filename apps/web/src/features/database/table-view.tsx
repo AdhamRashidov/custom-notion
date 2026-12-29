@@ -3,6 +3,7 @@
 import { COLUMN_WIDTH, TITLE_ID } from '@nova/shared';
 import { ArrowDown, Plus } from 'lucide-react';
 import { type KeyboardEvent, useState } from 'react';
+import { can } from '@/features/pages/page-permissions';
 import { useReorderPage } from '@/features/pages/use-pages';
 import { AddProperty } from './add-property';
 import { ColumnHeader } from './column-header';
@@ -70,6 +71,7 @@ export function TableView({
   const [resizing, setResizing] = useState<{ id: string; width: number } | null>(null);
   // Yangi qator chegaradan pastda bo'lsa ham ko'rinadi: hozir uning nomi yoziladi
   const shown = rows.filter((row, index) => index < limit || row.page.id === newRow?.id);
+  const canReorder = onAddRow !== undefined && view.sorts.length === 0;
   const columns = [TITLE_PROPERTY, ...properties.filter((p) => !view.hidden.includes(p.id))];
 
   const widthOf = (id: string) => {
@@ -131,7 +133,9 @@ export function TableView({
             onOpen={() => onOpenRow(row.page.id)}
             marker={markerOf(row.page.id)}
             dropProps={rowProps(row.page.id)}
-            handleProps={onAddRow && view.sorts.length === 0 ? handleProps(row.page.id) : undefined}
+            handleProps={
+              canReorder && can(row.page, 'content') ? handleProps(row.page.id) : undefined
+            }
           />
         ))}
         {rows.length > shown.length && (

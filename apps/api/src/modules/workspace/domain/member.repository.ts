@@ -19,12 +19,6 @@ export abstract class MemberRepository {
   /** Hisobi bor emaillarga yuborilgan takliflarni a'zolikka aylantiradi. */
   abstract acceptInvites(emails: string[]): Promise<void>;
 
-  /**
-   * Odamning sahifalardagi alohida huquqlarini olib tashlaydi. Faqat u boshqargan yopiq sahifalar
-   * `heirEmail` ga o'tadi, aks holda ularni hech kim ocholmay qolardi.
-   */
-  abstract revokeGrants(workspaceId: string, email: string, heirEmail: string): Promise<void>;
-
   abstract inviteToken(workspaceId: string): Promise<string | null>;
   abstract setInviteToken(workspaceId: string, token: string | null): Promise<void>;
   abstract findByInviteToken(token: string): Promise<LinkedWorkspace | null>;

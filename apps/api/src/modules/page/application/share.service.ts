@@ -19,6 +19,7 @@ import { grantAll, GrantRepository } from '../domain/grant.repository.js';
 import type { Page } from '../domain/page.js';
 import { PageRepository } from '../domain/page.repository.js';
 import { shareLimit } from '../domain/share-limit.js';
+import { AccessKeeperService } from './access-keeper.service.js';
 import { type OpenedPage, PageAccessService } from './page-access.service.js';
 import { shareEmail } from './share-email.js';
 
@@ -27,6 +28,7 @@ import { shareEmail } from './share-email.js';
 export class ShareService {
   constructor(
     @Inject(PageAccessService) private readonly access: PageAccessService,
+    @Inject(AccessKeeperService) private readonly keeper: AccessKeeperService,
     @Inject(PageRepository) private readonly pages: PageRepository,
     @Inject(GrantRepository) private readonly grants: GrantRepository,
     @Inject(MemberService) private readonly members: MemberService,
@@ -89,6 +91,7 @@ export class ShareService {
         workspaceAccess: workspace && isRoot ? rootAccess(workspace) : workspace,
         webAccess: web,
       });
+      if (workspace === null) await this.keeper.absorb(id);
     });
     return share;
   }
@@ -108,10 +111,7 @@ export class ShareService {
         );
       }
       await this.grants.remove(id, email);
-      const { workspaceId } = page.snapshot;
-      if (!(await this.grants.hasAny(workspaceId, email))) {
-        await this.members.removeGuest(workspaceId, email);
-      }
+      await this.keeper.releaseGuests(page.snapshot.workspaceId, [email]);
     });
     return share;
   }
@@ -128,8 +128,12 @@ export class ShareService {
       const opened = await this.access.open(id, userId, 'full');
       opened.page.assertActive();
       await apply(opened);
+      const { path } = await this.access.locate(id);
+      if (!path.isManagedBy(await this.members.memberEmails(page.snapshot.workspaceId))) {
+        throw new RuleViolationError('A workspace member needs to keep full access to this page');
+      }
+      await this.keeper.ensureManaged(page.snapshot.workspaceId, opened.viewer, id);
       const share = await this.describe(id, opened.viewer);
-      assertManaged(share);
       return { share, page: opened.page };
     });
   }
@@ -138,6 +142,7 @@ export class ShareService {
     const { page, path } = await this.access.locate(id);
     const directory = await this.members.directory(page.snapshot.workspaceId);
     const sourceOf = (source: Page | undefined) => this.source(source, page, path, viewer);
+    const canManage = path.resolve(viewer)?.level === 'full';
     const people = path.grants.map(({ email, level, pageId, isOwn }) => {
       const { name, role } = directory.get(email) ?? { name: null, role: 'pending' as const };
       const from = isOwn ? undefined : path.pages.find((p) => p.snapshot.id === pageId);
@@ -147,7 +152,8 @@ export class ShareService {
       workspace: { access: path.workspaceAccess, source: sourceOf(path.workspaceSource) },
       web: { enabled: path.webSource !== undefined, source: sourceOf(path.webSource) },
       isOverridden: page.snapshot.parentId !== null && page.snapshot.workspaceAccess !== null,
-      people,
+      // Yopiq sahifadan kelgan odamlarni faqat boshqaruvchi ko'radi
+      people: people.filter(({ source }) => canManage || source?.title !== null),
     };
   }
 
@@ -159,7 +165,7 @@ export class ShareService {
   ): AccessSource | null {
     if (!source || source === page) return null;
     const visible = path.from(source).resolve(viewer) !== null;
-    return { id: source.snapshot.id, title: visible ? source.snapshot.title : null };
+    return { title: visible ? source.snapshot.title : null };
   }
 
   private notify(page: Page, emails: string[], inviter: UserDto): Promise<boolean> {
@@ -173,11 +179,4 @@ export class ShareService {
         ),
     );
   }
-}
-
-function assertManaged({ workspace, people }: ShareDto): void {
-  const isManaged =
-    workspace.access === 'full' ||
-    people.some(({ level, role }) => level === 'full' && role !== 'pending');
-  if (!isManaged) throw new RuleViolationError('Someone needs to keep full access to this page');
 }

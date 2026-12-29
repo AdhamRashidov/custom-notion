@@ -14,7 +14,8 @@ import { grantAll, GrantRepository } from '../domain/grant.repository.js';
 import { type Sibling, type Slot, slotAfter, slotAtEnd } from '../domain/ordering.js';
 import { Page, pageInTrashError } from '../domain/page.js';
 import { PageRepository } from '../domain/page.repository.js';
-import { PageAccessService } from './page-access.service.js';
+import { AccessKeeperService } from './access-keeper.service.js';
+import { type OpenedPage, PageAccessService } from './page-access.service.js';
 
 @Injectable()
 export class PageService {
@@ -22,6 +23,7 @@ export class PageService {
     @Inject(PageRepository) private readonly pages: PageRepository,
     @Inject(GrantRepository) private readonly grants: GrantRepository,
     @Inject(PageAccessService) private readonly access: PageAccessService,
+    @Inject(AccessKeeperService) private readonly keeper: AccessKeeperService,
     @Inject(WorkspaceService) private readonly workspaces: WorkspaceService,
     @Inject(UnitOfWork) private readonly uow: UnitOfWork,
   ) {}
@@ -92,18 +94,20 @@ export class PageService {
   }
 
   move(id: string, { parentId, afterId }: MovePageInput, userId: string): Promise<PageDto> {
-    return this.change(id, userId, 'content', async (page) => {
+    return this.change(id, userId, 'content', async ({ page, viewer, dto }) => {
       const { workspaceId, parentId: currentParentId } = page.snapshot;
       page.assertActive();
       if (afterId === id && parentId === currentParentId) return;
-      if (parentId !== currentParentId) {
-        await this.access.open(id, userId, 'edit');
-        if (!parentId) await this.access.detach(id);
-      }
+      // Otasi ko'rinmaydigan sahifa uning uchun allaqachon ildizda
+      if (parentId === null && currentParentId !== null && dto.parentId === null) return;
+      const isLeaving = parentId !== currentParentId;
+      // Boshqa joyda huquqlar ham boshqa: ko'chirish Share bilan teng amal
+      if (isLeaving) await this.access.open(id, userId, 'full');
       await this.assertTarget(parentId, workspaceId, userId);
       if (parentId && (await this.pages.isInSubtree(id, parentId))) {
         throw new RuleViolationError('A page cannot be moved inside itself');
       }
+      if (isLeaving && !parentId) await this.keeper.detach(id);
       const position = await this.takeSlot(workspaceId, parentId, (siblings) =>
         slotAfter(
           siblings.filter((s) => s.id !== id),
@@ -111,19 +115,27 @@ export class PageService {
         ),
       );
       await this.pages.place(id, parentId, position);
+      if (!isLeaving) return;
+      await this.keeper.absorb(id);
+      await this.keeper.ensureManaged(workspaceId, viewer, id);
     });
   }
 
+  /** Ichidagi, o'chirayotgan odamga ko'rinmaydigan sahifalar o'chmaydi: egalarida ildizga chiqadi. */
   trash(id: string, userId: string): Promise<PageDto> {
-    return this.change(id, userId, 'edit', async (page) => {
+    return this.change(id, userId, 'edit', async ({ page, viewer }) => {
       page.assertActive();
+      const below = await this.pages.activeSubtree(id);
+      for (const hiddenId of await this.access.hiddenIn(id, below, viewer)) {
+        await this.placeAtRoot(hiddenId, page.snapshot.workspaceId);
+      }
       await this.pages.trashSubtree(id);
     });
   }
 
   /** Otasi hali ham trash'da bo'lsa, sahifa workspace ildiziga tiklanadi. */
   restore(id: string, userId: string): Promise<PageDto> {
-    return this.change(id, userId, 'edit', async (page) => {
+    return this.change(id, userId, 'edit', async ({ page }) => {
       page.assertTrashRoot();
       await this.pages.restoreSubtree(id);
       const { parentId, workspaceId } = page.snapshot;
@@ -132,14 +144,24 @@ export class PageService {
     });
   }
 
-  /** Ostidagi alohida o'chirilgan sahifalar birga yo'qolmaydi: Trash'da mustaqil qoladi. */
+  /** Alohida o'chirilgan va o'chiruvchiga ko'rinmaydigan ichki sahifalar Trash'da mustaqil qoladi. */
   remove(id: string, userId: string): Promise<void> {
-    return this.withTreeLock(id, userId, 'full', async (page) => {
+    return this.withTreeLock(id, userId, 'full', async ({ page, viewer }) => {
       page.assertTrashRoot();
+      const { workspaceId } = page.snapshot;
+      const below = await this.pages.trashedWith(id);
+      const hidden = await this.access.hiddenIn(id, below, viewer);
+      for (const hiddenId of hidden) await this.pages.splitTrash(hiddenId);
       for (const orphanId of await this.pages.separatelyTrashedUnder(id)) {
-        await this.placeAtRoot(orphanId, page.snapshot.workspaceId);
+        await this.placeAtRoot(orphanId, workspaceId);
       }
+      const removed = await this.pages.trashedWith(id);
+      const grants = await this.grants.forPages(removed.map((p) => p.snapshot.id));
       await this.pages.remove(id);
+      await this.keeper.releaseGuests(
+        workspaceId,
+        grants.map((grant) => grant.email),
+      );
     });
   }
 
@@ -147,10 +169,10 @@ export class PageService {
     id: string,
     userId: string,
     needed: AccessLevel,
-    apply: (page: Page) => Promise<void>,
+    apply: (opened: OpenedPage) => Promise<void>,
   ): Promise<PageDto> {
-    return this.withTreeLock(id, userId, needed, async (page) => {
-      await apply(page);
+    return this.withTreeLock(id, userId, needed, async (opened) => {
+      await apply(opened);
       return this.get(id, userId);
     });
   }
@@ -160,12 +182,12 @@ export class PageService {
     id: string,
     userId: string,
     needed: AccessLevel,
-    work: (page: Page) => Promise<T>,
+    work: (opened: OpenedPage) => Promise<T>,
   ): Promise<T> {
     const { page } = await this.access.open(id, userId, needed);
     return this.uow.run(async () => {
       await this.pages.lockTree(page.snapshot.workspaceId);
-      return work((await this.access.open(id, userId, needed)).page);
+      return work(await this.access.open(id, userId, needed));
     });
   }
 
@@ -181,7 +203,7 @@ export class PageService {
   }
 
   private async placeAtRoot(id: string, workspaceId: string): Promise<void> {
-    await this.access.detach(id);
+    await this.keeper.detach(id);
     await this.pages.place(id, null, await this.takeSlot(workspaceId, null, slotAtEnd));
   }
 

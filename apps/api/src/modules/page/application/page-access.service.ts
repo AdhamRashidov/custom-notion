@@ -6,13 +6,7 @@ import {
   UnauthenticatedError,
 } from '../../../shared/domain/domain-error.js';
 import { WorkspaceService } from '../../workspace/application/workspace.service.js';
-import {
-  type AccessPath,
-  AccessTree,
-  type PageAccess,
-  rootAccess,
-  type Viewer,
-} from '../domain/access.js';
+import { type AccessPath, AccessTree, type PageAccess, type Viewer } from '../domain/access.js';
 import { GrantRepository } from '../domain/grant.repository.js';
 import type { Page } from '../domain/page.js';
 import { PageRepository } from '../domain/page.repository.js';
@@ -28,6 +22,13 @@ export type OpenedPage = {
   dto: PageDto;
 };
 
+export type LocatedPage = {
+  page: Page;
+  path: AccessPath;
+  parent: AccessPath | null;
+  tree: AccessTree;
+};
+
 const PUBLIC_ACCESS: PageAccess = { level: 'view', section: 'shared' };
 
 /** Sahifaga kim nima qila olishini hal qiladigan yagona joy. */
@@ -41,21 +42,21 @@ export class PageAccessService {
 
   /** Ko'ra olmaydigan odamga 404 (mavjudligi oshkor bo'lmaydi), huquqi yetmasa 403. */
   async open(id: string, userId: string | null, needed: AccessLevel): Promise<OpenedPage> {
-    const { page, path, parent } = await this.locate(id);
+    const located = await this.find(id);
+    if (!located) throw notVisible(userId);
+    const { page, path, tree } = located;
     const viewer = await this.viewer(page.snapshot.workspaceId, userId);
     const own = path.resolve(viewer);
     // Trash'dagi sahifa havola orqali ochilmaydi, uni faqat o'z odamlari tiklash uchun ko'radi
     const access = own ?? (page.isTrashed ? null : this.accessOf(path, viewer));
-    if (!access) {
-      throw userId
-        ? new NotFoundError('Page not found')
-        : new UnauthenticatedError('Please log in');
-    }
+    if (!access) throw notVisible(userId);
     if (!allows(access.level, needed)) {
       throw new ForbiddenError('You don’t have permission to do this');
     }
-    const parentVisible = parent !== null && this.accessOf(parent, viewer) !== null;
-    const dto = toDto(page, access, parentVisible);
+    const dto = toDto(page, access, (pageId) => {
+      const other = tree.find(pageId);
+      return other !== undefined && this.accessOf(tree.path(other), viewer) !== null;
+    });
     return { page, path, access, viaWeb: !own, viewer, dto };
   }
 
@@ -92,25 +93,28 @@ export class PageAccessService {
     return this.project(tree, below, (path) => this.accessOf(path, viewer));
   }
 
-  async locate(id: string): Promise<{ page: Page; path: AccessPath; parent: AccessPath | null }> {
-    const pages = await this.pages.path(id);
-    const [page, parent] = pages;
-    if (!page) throw new NotFoundError('Page not found');
-    const tree = new AccessTree(pages, await this.grants.forPages(pages.map(idOf)));
-    return { page, path: tree.path(page), parent: parent ? tree.path(parent) : null };
+  async locate(id: string): Promise<LocatedPage> {
+    const located = await this.find(id);
+    if (!located) throw new NotFoundError('Page not found');
+    return located;
   }
 
-  /**
-   * Sahifa otasidan ajralganda uni kim ko'rgan bo'lsa o'shalar ko'raveradi: meros huquqlar sahifaning
-   * o'ziga yoziladi. Aks holda yopiq joydan chiqqan sahifa butun workspace'ga ochilib qolardi.
-   */
-  async detach(id: string): Promise<void> {
-    const { path } = await this.locate(id);
-    await this.pages.setAccess(id, {
-      workspaceAccess: rootAccess(path.workspaceAccess),
-      webAccess: path.webSource !== undefined,
-    });
-    await this.grants.save(path.grants.map(({ email, level }) => ({ pageId: id, email, level })));
+  /** `below` ichidan ko'ruvchiga umuman yopiq sahifalar; yopiq sahifaning ichidagisi alohida sanalmaydi. */
+  async hiddenIn(id: string, below: Page[], viewer: Viewer): Promise<string[]> {
+    const known = [...(await this.pages.path(id)), ...below];
+    const tree = new AccessTree(known, await this.grants.forPages(known.map(idOf)));
+    const isHidden = (page?: Page) => page !== undefined && !tree.path(page).resolve(viewer);
+    return below
+      .filter((page) => isHidden(page) && !isHidden(tree.find(page.snapshot.parentId)))
+      .map(idOf);
+  }
+
+  private async find(id: string): Promise<LocatedPage | null> {
+    const pages = await this.pages.path(id);
+    const [page, parent] = pages;
+    if (!page) return null;
+    const tree = new AccessTree(pages, await this.grants.forPages(pages.map(idOf)));
+    return { page, tree, path: tree.path(page), parent: parent ? tree.path(parent) : null };
   }
 
   async requireViewer(workspaceId: string, userId: string): Promise<NonNullable<Viewer>> {
@@ -136,10 +140,13 @@ export class PageAccessService {
     const levels = new Map(pages.map((page) => [idOf(page), resolve(tree.path(page))]));
     return pages.flatMap((page) => {
       const access = levels.get(idOf(page));
-      const parentVisible = Boolean(levels.get(page.snapshot.parentId ?? ''));
-      return access ? [toDto(page, access, parentVisible)] : [];
+      return access ? [toDto(page, access, (id) => Boolean(levels.get(id)))] : [];
     });
   }
 }
 
 const idOf = (page: Page) => page.snapshot.id;
+
+/** Yo'q sahifa bilan yopiq sahifaning javobi bir xil: mavjudligi oshkor bo'lmaydi. */
+const notVisible = (userId: string | null) =>
+  userId ? new NotFoundError('Page not found') : new UnauthenticatedError('Please log in');

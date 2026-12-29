@@ -77,7 +77,7 @@ describe('sahifani ulashish', () => {
       memberCount: 2,
     });
     const { people } = await guest.call<ShareDto>('get', `/pages/${child.id}/share`);
-    expect(people[0]?.source).toEqual({ id: page.id, title: 'Ulashilgan' });
+    expect(people[0]?.source).toEqual({ title: 'Ulashilgan' });
   });
 
   it("mehmon workspace'ning o'ziga oid hech narsa qila olmaydi", async () => {
@@ -306,5 +306,144 @@ describe('havola orqali ochiq sahifa', () => {
     await owner.call('post', `/pages/${page.id}/restore`);
     await configure(page.id, { web: false });
     expect(await status(`/pages/${child.id}`)).toBe(401);
+  });
+});
+
+describe('huquq oshib ketmaydi va sahifa egasiz qolmaydi', () => {
+  const move = (by: Client, id: string, parentId: string | null, status?: number) =>
+    by.call<PageDto>('post', `/pages/${id}/move`, { parentId, afterId: null }, status);
+  const access = async (by: Client, id: string) => {
+    const res = await by.agent.get(`/api/v1/pages/${id}`);
+    return res.status === 200 ? (res.body.data as PageDto).access : null;
+  };
+  const makePrivate = (by: Client, base: string) =>
+    by.call<PageDto>('post', `${base}/pages`, { isPrivate: true });
+
+  it("tahrirlovchi sahifani o'z joyiga ko'chirib to'liq huquq olmaydi", async () => {
+    const { owner, member, base, configure } = await setup();
+    const page = await owner.createPage('P');
+    const child = await owner.createPage('C', page.id);
+    await configure(page.id, { workspace: 'none' });
+    await configure(page.id, { workspace: 'edit' });
+    const box = await makePrivate(member, base);
+    await move(member, child.id, box.id, 403);
+    expect(await access(member, child.id)).toBe('edit');
+  });
+
+  it('otasi yopilganda ichida boshqaruvchisiz sahifa qolmaydi', async () => {
+    const { owner, member, share, configure } = await setup();
+    const parent = await owner.createPage('P');
+    const child = await owner.createPage('C', parent.id);
+    await share(child.id, [member.email], 'view');
+    await configure(parent.id, { workspace: 'none' }, member);
+    expect(await access(member, child.id)).toBe('full');
+    expect(await access(owner, child.id)).toBeNull();
+  });
+
+  it("ketgan a'zo meros sahifani boshqargan bo'lsa ham u egasiga o'tadi", async () => {
+    const { owner, member, guest, base, share, person, people } = await setup();
+    await owner.call('post', `${base}/invites`, { emails: [guest.email], role: 'member' });
+    const box = await makePrivate(member, base);
+    const child = await member.createInside(box.id, base);
+    await share(child.id, [guest.email], 'full', member);
+    await person(child.id, member.email, 'view', guest);
+    const { id } = (await people()).find((m) => m.email === guest.email)!;
+    await guest.call('delete', `${base}/members/${id}`);
+    expect(await access(owner, child.id)).toBe('full');
+    expect(await access(member, child.id)).toBe('view');
+    expect(await access(owner, box.id)).toBeNull();
+  });
+
+  it("mehmon oddiy sahifani butun workspace'dan yopib qo'yolmaydi", async () => {
+    const { owner, guest, share, configure } = await setup();
+    const page = await owner.createPage('P');
+    await share(page.id, [guest.email], 'full');
+    await configure(page.id, { workspace: 'none' }, guest, 400);
+    expect(await access(owner, page.id)).toBe('full');
+  });
+
+  it('otadan olib tashlangan odam va yopilgan havola bolada qolib ketmaydi', async () => {
+    const { owner, guest, share, configure, person, people } = await setup();
+    const page = await owner.createPage('P');
+    const child = await owner.createPage('C', page.id);
+    await share(page.id, [guest.email], 'edit');
+    await configure(page.id, { web: true });
+    await configure(child.id, { workspace: 'none' });
+    await configure(child.id, { workspace: null });
+    await move(owner, child.id, null);
+    await move(owner, child.id, page.id);
+    await configure(page.id, { web: false });
+    await person(page.id, guest.email, null);
+    expect(await access(guest, child.id)).toBeNull();
+    expect((await people()).some((m) => m.email === guest.email)).toBe(false);
+    await browser(t).get(`/api/v1/pages/${child.id}`).expect(401);
+  });
+
+  it("o'chirayotgan odam ko'rmaydigan sahifa yo'qolmaydi", async () => {
+    const { owner, member, base, configure, ids } = await setup();
+    const page = await owner.createPage('P');
+    const secret = await owner.createPage('S', page.id);
+    const inner = await owner.createPage('I', secret.id);
+    await configure(secret.id, { workspace: 'none' });
+    await member.call('post', `/pages/${page.id}/trash`);
+    expect((await ids(owner)).sort()).toEqual([secret.id, inner.id].sort());
+    expect(await ids(member)).toEqual([]);
+
+    // Hammasi egasining qo'lida o'chirilgan, butunlay o'chirayotgan esa boshqa odam
+    const second = await owner.createPage('P2');
+    const hidden = await owner.createPage('S2', second.id);
+    await configure(hidden.id, { workspace: 'none' });
+    await owner.call('post', `/pages/${second.id}/trash`);
+    await member.call('delete', `/pages/${second.id}`);
+    const trash = await owner.call<PageDto[]>('get', `${base}/trash`);
+    expect(trash.map((p) => p.id)).toContain(hidden.id);
+    await owner.call('post', `/pages/${hidden.id}/restore`);
+    expect(await access(member, hidden.id)).toBeNull();
+  });
+
+  it('bekor qilingan taklif egasiga ortiqcha huquq bermaydi', async () => {
+    const { owner, member, base, share, configure } = await setup();
+    const box = await makePrivate(member, base);
+    const child = await member.createInside(box.id, base);
+    await configure(child.id, { workspace: 'view' }, member);
+    await share(child.id, [newEmail()], 'full', member);
+    const { invites } = await owner.call<MembersDto>('get', `${base}/members`);
+    await owner.call('delete', `${base}/invites/${invites[0]!.id}`);
+    expect(await access(owner, child.id)).toBe('view');
+  });
+
+  it("a'zolikka olish va oxirgi sahifani yopish to'qnashsa odam a'zo bo'lib qoladi", async () => {
+    const { owner, guest, base, share, person, people } = await setup();
+    const page = await owner.createPage('P');
+    for (let i = 0; i < 6; i++) {
+      await share(page.id, [guest.email]);
+      await Promise.all([
+        person(page.id, guest.email, null),
+        owner.call('post', `${base}/invites`, { emails: [guest.email], role: 'member' }),
+      ]);
+      const found = (await people()).find((m) => m.email === guest.email);
+      expect(found?.role).toBe('member');
+      await owner.call('delete', `${base}/members/${found!.id}`);
+    }
+  });
+
+  it("yopiq ota va yo'q sahifa haqida ma'lumot sizmaydi", async () => {
+    const { owner, member, guest, base, share, people } = await setup();
+    const box = await makePrivate(owner, base);
+    const child = await owner.createInside(box.id, base);
+    await share(box.id, [member.email]);
+    await share(child.id, [guest.email]);
+    const seen = await guest.call<ShareDto>('get', `/pages/${child.id}/share`);
+    expect(seen.people.map((p) => p.email)).toEqual([guest.email]);
+    expect(JSON.stringify(seen)).not.toContain(box.id);
+    await owner.call('post', `/pages/${box.id}/trash`);
+    const trashed = await guest.call<PageDto>('get', `/pages/${child.id}`);
+    expect([trashed.parentId, trashed.trashedRootId]).toEqual([null, null]);
+    const anonymous = browser(t);
+    await anonymous.get(`/api/v1/pages/${child.id}`).expect(401);
+    await anonymous.get(`/api/v1/pages/${crypto.randomUUID()}`).expect(401);
+    // Sahifasi butunlay o'chgan mehmon ham ro'yxatda qolmaydi
+    await owner.call('delete', `/pages/${box.id}`);
+    expect((await people()).some((m) => m.email === guest.email)).toBe(false);
   });
 });

@@ -21,10 +21,16 @@ import { displayName, InvitationMailer } from './invitation-mailer.js';
 import { inviteEmail } from './invite-email.js';
 import { WorkspaceService } from './workspace.service.js';
 
+/** Odam workspace'dan ketdi yoki taklifi bekor bo'ldi. `heir`: uning ishini oladigan egasi. */
+export type Departure = { workspaceId: string; email: string; heir: string };
+type DepartureHandler = (departure: Departure) => Promise<void>;
+
 export type DirectoryEntry = { name: string | null; role: MemberRole | 'pending' };
 
 @Injectable()
 export class MemberService {
+  private readonly departureHandlers: DepartureHandler[] = [];
+
   constructor(
     @Inject(MemberRepository) private readonly members: MemberRepository,
     @Inject(WorkspaceService) private readonly workspaces: WorkspaceService,
@@ -33,6 +39,11 @@ export class MemberService {
     @Inject(WebUrl) private readonly web: WebUrl,
     @Inject(UnitOfWork) private readonly uow: UnitOfWork,
   ) {}
+
+  /** Boshqa modullar ketgan odamdan qolgan ma'lumotini shu yerda, o'sha tranzaksiyada tartiblaydi. */
+  onDeparture(handler: DepartureHandler): void {
+    this.departureHandlers.push(handler);
+  }
 
   /** Havola faqat uni boshqara oladigan egasiga ko'rinadi. */
   async list(workspaceId: string, userId: string): Promise<MembersDto> {
@@ -52,14 +63,11 @@ export class MemberService {
     inviter: UserDto,
   ): Promise<InviteResultDto> {
     await this.requireOwner(workspaceId, inviter.id);
-    const joined = new Set(
-      (await this.members.list(workspaceId))
-        .filter((m) => m.role !== 'guest')
-        .map((m) => m.email.toLowerCase()),
-    );
+    const joined = await this.memberEmails(workspaceId);
     const fresh = [...new Set(emails)].filter((email) => !joined.has(email));
     await this.limiter.consume(inviteLimit(inviter.id), fresh.length);
     await this.uow.run(async () => {
+      await this.members.lock(workspaceId);
       await this.members.saveInvites(
         fresh.map((email) => ({ workspaceId, email, role, invitedBy: inviter.id })),
       );
@@ -75,7 +83,7 @@ export class MemberService {
       const invite = (await this.members.listInvites(workspaceId)).find((i) => i.id === inviteId);
       if (!invite) return;
       await this.members.removeInvite(workspaceId, inviteId);
-      await this.members.revokeGrants(workspaceId, invite.email, heir);
+      await this.depart({ workspaceId, email: invite.email, heir });
     });
   }
 
@@ -99,8 +107,12 @@ export class MemberService {
       assertCanLoseOwner(members, memberId);
       const leaving = members.find((m) => m.id === memberId)!;
       const heir = members.find((m) => m.role === 'owner' && m.id !== memberId)!;
-      await this.members.revokeGrants(workspaceId, leaving.email, heir.email);
       await this.members.remove(workspaceId, memberId);
+      await this.depart({
+        workspaceId,
+        email: leaving.email.toLowerCase(),
+        heir: heir.email.toLowerCase(),
+      });
     });
   }
 
@@ -120,7 +132,10 @@ export class MemberService {
 
   async join(token: string, userId: string): Promise<WorkspaceDto> {
     const { id } = await this.preview(token);
-    await this.members.add(id, userId, 'member');
+    await this.uow.run(async () => {
+      await this.members.lock(id);
+      await this.members.add(id, userId, 'member');
+    });
     return this.workspaces.get(id, userId);
   }
 
@@ -141,6 +156,12 @@ export class MemberService {
     ]);
   }
 
+  /** Mehmonlarsiz. */
+  async memberEmails(workspaceId: string): Promise<Set<string>> {
+    const members = await this.members.list(workspaceId);
+    return new Set(members.filter((m) => m.role !== 'guest').map((m) => m.email.toLowerCase()));
+  }
+
   /** Bitta sahifa ochilgan odam; workspace'ning qolgan qismini ko'rmaydi. */
   async addGuests(workspaceId: string, emails: string[], invitedBy: string): Promise<void> {
     await this.members.saveInvites(
@@ -159,6 +180,10 @@ export class MemberService {
     if (guest) await this.members.remove(workspaceId, guest.id);
     const invite = invites.find((i) => i.role === 'guest' && i.email === email);
     if (invite) await this.members.removeInvite(workspaceId, invite.id);
+  }
+
+  private async depart(departure: Departure): Promise<void> {
+    for (const handle of this.departureHandlers) await handle(departure);
   }
 
   private async requireOwner(workspaceId: string, userId: string): Promise<Participant> {

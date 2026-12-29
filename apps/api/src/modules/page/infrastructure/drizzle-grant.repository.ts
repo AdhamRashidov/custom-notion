@@ -41,6 +41,16 @@ export class DrizzleGrantRepository extends GrantRepository {
       .where(and(eq(pageGrants.pageId, pageId), eq(pageGrants.email, email)));
   }
 
+  async removeEverywhere(workspaceId: string, email: string): Promise<void> {
+    const inWorkspace = this.db.client
+      .select({ id: pages.id })
+      .from(pages)
+      .where(eq(pages.workspaceId, workspaceId));
+    await this.db.client
+      .delete(pageGrants)
+      .where(and(eq(pageGrants.email, email), inArray(pageGrants.pageId, inWorkspace)));
+  }
+
   async hasAny(workspaceId: string, email: string): Promise<boolean> {
     return (await this.inWorkspace(workspaceId, email)).length > 0;
   }

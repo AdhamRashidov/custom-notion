@@ -16,12 +16,14 @@ export function TrashBanner({ page }: { page: PageDto }) {
       role="status"
       className="bg-destructive text-destructive-foreground flex flex-wrap items-center justify-center gap-3 px-4 py-2 text-sm"
     >
-      {trashedRootId && trashedRootId !== page.id ? (
+      {trashedRootId !== page.id ? (
         <>
           This page is in Trash with the page that contains it.
-          <Link href={pageHref({ workspaceId, id: trashedRootId })} className={action}>
-            Open that page
-          </Link>
+          {trashedRootId && (
+            <Link href={pageHref({ workspaceId, id: trashedRootId })} className={action}>
+              Open that page
+            </Link>
+          )}
         </>
       ) : (
         <>

@@ -155,6 +155,22 @@ export class DrizzlePageRepository extends PageRepository {
       .where(eq(pages.trashedRootId, rootId));
   }
 
+  async trashedWith(rootId: string): Promise<Page[]> {
+    const rows = await this.db.client.select().from(pages).where(eq(pages.trashedRootId, rootId));
+    return rows.map((row) => Page.restoreFrom(row));
+  }
+
+  async splitTrash(id: string): Promise<void> {
+    await this.db.client.execute(sql`
+      with recursive subtree as (
+        select id, trashed_root_id from pages where id = ${id}
+        union all
+        select p.id, p.trashed_root_id from pages p
+        join subtree s on p.parent_id = s.id and p.trashed_root_id = s.trashed_root_id
+      )
+      update pages set trashed_root_id = ${id} where id in (select id from subtree)`);
+  }
+
   async separatelyTrashedUnder(rootId: string): Promise<string[]> {
     const parent = alias(pages, 'parent');
     const rows = await this.db.client

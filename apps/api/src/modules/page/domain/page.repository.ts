@@ -16,6 +16,10 @@ export abstract class PageRepository {
   /** Sahifa va uning ostidagi faol sahifalar, tartib bilan. */
   abstract activeSubtree(rootId: string): Promise<Page[]>;
   /** Trash'dagilar ham kiradi: ularning kaliti band, tiklanganda takrorlanmasligi kerak. */
+  /** Trash'da shu ildiz bilan birga turgan sahifalar (o'zi ham). */
+  abstract trashedWith(rootId: string): Promise<Page[]>;
+  /** Trash'dagi sahifa ostidagilari bilan o'z ildizidan ajralib, Trash'da mustaqil bo'ladi. */
+  abstract splitTrash(id: string): Promise<void>;
   abstract siblings(workspaceId: string, parentId: string | null): Promise<Sibling[]>;
   abstract isInSubtree(rootId: string, pageId: string): Promise<boolean>;
   abstract add(page: Page): Promise<void>;

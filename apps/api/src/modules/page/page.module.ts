@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { WorkspaceModule } from '../workspace/workspace.module.js';
+import { AccessKeeperService } from './application/access-keeper.service.js';
 import { PageAccessService } from './application/page-access.service.js';
 import { PageContentService } from './application/page-content.service.js';
 import { PageService } from './application/page.service.js';
@@ -18,6 +19,7 @@ import { PageController } from './presentation/page.controller.js';
   controllers: [PageController, ShareController],
   exports: [PageService],
   providers: [
+    AccessKeeperService,
     PageService,
     PageAccessService,
     PageContentService,

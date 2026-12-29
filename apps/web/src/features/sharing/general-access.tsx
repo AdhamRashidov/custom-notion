@@ -37,6 +37,10 @@ export function GeneralAccess({ page, share, workspaceName, canManage }: Props) 
     workspace: [`Everyone at ${workspaceName}`, Building2],
     web: ['Anyone on the web with link', Globe],
   };
+  // Yuqoridagi sahifa web'ga ochiq bo'lsa, buni faqat butunlay yopib uzish mumkin
+  const available = (Object.entries(options) as [Audience, [string, LucideIcon]][]).filter(
+    ([id]) => id !== 'workspace' || !web.source,
+  );
   const [label, Icon] = options[audience];
   const disabled = !canManage || configure.isPending;
 
@@ -66,11 +70,11 @@ export function GeneralAccess({ page, share, workspaceName, canManage }: Props) 
             {canManage && <ChevronDown className="size-3.5 shrink-0 opacity-60" />}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-72">
-            {Object.entries(options).map(([id, [name, OptionIcon]]) => (
+            {available.map(([id, [name, OptionIcon]]) => (
               <DropdownMenuItem
                 key={id}
                 onSelect={() => {
-                  if (id !== audience) configure.mutate(settingsFor(id as Audience, share));
+                  if (id !== audience) configure.mutate(settingsFor(id, share));
                 }}
               >
                 <OptionIcon /> <span className="flex-1 truncate">{name}</span>

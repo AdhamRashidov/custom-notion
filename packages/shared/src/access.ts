@@ -39,8 +39,8 @@ export type GeneralAccessInput = z.infer<typeof generalAccessSchema>;
 export const personAccessSchema = z.object({ email: emailAddressSchema, level: level.nullable() });
 export type PersonAccessInput = z.infer<typeof personAccessSchema>;
 
-/** Ruxsat meros bo'lib kelgan sahifa; ko'ruvchi uni ocholmasa nomi berilmaydi. */
-export type AccessSource = { id: string; title: string | null };
+/** Ruxsat meros bo'lib kelgan sahifaning nomi; ko'ruvchi uni ocholmasa null. */
+export type AccessSource = { title: string | null };
 
 export type SharedPersonDto = {
   email: string;
