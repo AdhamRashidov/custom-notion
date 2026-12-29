@@ -26,6 +26,7 @@ Buyruqlar va tuzilma: [README.md](README.md). Nima quriladi, nima yo'q: [docs/SC
   portlari umumiy: `shared/application`.
 - Parol eski parolsiz faqat so'nggi 15 daqiqada email kodi bilan ochilgan sessiyada almashadi; boshqa sessiyalar yopiladi.
 - Parolga tayanib yozadigan har bir amal foydalanuvchi qatorini qulflab, xeshni qayta tekshiradi.
+- API bo'sh ulanishni oldidagi proksidan uzoqroq ushlaydi (`main.ts`): teskarisida tasodifiy 500 chiqadi.
 - Baza xatolari logga so'rov parametrlarisiz yoziladi (`shared/database-error.ts`): ularda parol xeshi bo'lishi mumkin.
 - Testlarda klient `browser(t)` yoki `signUp(t)` orqali olinadi: har biri alohida IP, limitlar aralashmaydi.
 - API faqat JSON body qabul qiladi (CSRF himoyasi). `express.urlencoded` ni yoqmang.
@@ -66,6 +67,8 @@ Buyruqlar va tuzilma: [README.md](README.md). Nima quriladi, nima yo'q: [docs/SC
 - Havola orqali o'qish ro'yxatlarga kirmaydi. Marshrutda `@OptionalAuth()` va `@ViewerId()`; web'da `proxy.ts` kirmagan
   odamga shu manzilning o'zida `SharedPage` ni ko'rsatadi.
 - Web'da tugma va maydonlar `can(page, daraja)` bilan ochiladi. Ko'ruvchiga ko'rinmas otaning id'si berilmaydi.
+- Sahifa komponentlarini kirmagan odam ham ochadi: ularda himoyalangan so'rov shartsiz yuborilmaydi, 401 login'ga olib ketadi.
+- "Move to" joylari va huquq o'zgarishi sof `features/pages/move-targets.ts` da (testi yonida).
 
 ## Sahifa kontenti
 

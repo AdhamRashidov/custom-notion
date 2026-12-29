@@ -22,7 +22,7 @@ export function Breadcrumb({ page, pages }: { page: PageDto; pages: PageDto[] })
   const hidden = ancestors.slice(1, -1);
   const visible = [...ancestors.filter((p) => !hidden.includes(p)), page];
   return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center">
+    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center">
       {visible.map((p, i) => (
         <Fragment key={p.id}>
           {i > 0 && <Separator />}

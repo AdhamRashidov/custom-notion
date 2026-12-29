@@ -38,6 +38,9 @@ Haqiqiy Notion'dan (app.notion.com, 1280px oyna) 2026-12-28 da o'lchangan. Qaysi
 - Yuqori panel 44px; tugmalar 28px, radius 6px, 14px matn. Chapda sahifa nomi.
 - Share oynasi 430px, tugmaning o'ng chetidan ochiladi: taklif qatori, odamlar, General access (Only people invited,
   Everyone at …, Anyone on the web with link), Copy link. Shaxsiy sahifada tugmada qulf, ulashilganida odamlar belgisi.
+- Sahifa nomi yonida uning joyi (Workspace, Shared, Private): 24px, kulrang, bosilsa "Move page to…" ochiladi. Web'ga ochiq
+  bo'lsa ko'k "Public"; to'liq huquqi yo'q odamga huquqi yoziladi (masalan "Can view", Notion'da bunday yozuv yo'q).
+- Mehmon: sariq "Guest" belgisi workspace nomi yonida (sidebar, menyu, Share), sahifa tepasida yopiladigan eslatma.
 - Kontent kengligi 720px, ichki chekka 8px. Sarlavha 40px/48px, qalinligi 700.
 - Matn 16px/24px. Checkbox va toggle: belgi ustuni 24px, matn undan keyin.
 

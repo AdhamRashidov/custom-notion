@@ -53,7 +53,7 @@ export class PageAccessService {
     if (!allows(access.level, needed)) {
       throw new ForbiddenError('You don’t have permission to do this');
     }
-    const dto = toDto(page, access, (pageId) => {
+    const dto = toDto(page, path, access, (pageId) => {
       const other = tree.find(pageId);
       return other !== undefined && this.accessOf(tree.path(other), viewer) !== null;
     });
@@ -137,11 +137,15 @@ export class PageAccessService {
     pages: Page[],
     resolve: (path: AccessPath) => PageAccess | null,
   ): PageDto[] {
-    const levels = new Map(pages.map((page) => [idOf(page), resolve(tree.path(page))]));
-    return pages.flatMap((page) => {
-      const access = levels.get(idOf(page));
-      return access ? [toDto(page, access, (id) => Boolean(levels.get(id)))] : [];
+    const resolved = pages.flatMap((page) => {
+      const path = tree.path(page);
+      const access = resolve(path);
+      return access ? [{ page, path, access }] : [];
     });
+    const visibleIds = new Set(resolved.map(({ page }) => idOf(page)));
+    return resolved.map(({ page, path, access }) =>
+      toDto(page, path, access, (id) => visibleIds.has(id)),
+    );
   }
 }
 

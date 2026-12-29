@@ -17,5 +17,5 @@ const LEVELS: Level[] = [
 export const levelsFor = ({ kind }: Pick<PageDto, 'kind'>, current?: AccessLevel): Level[] =>
   LEVELS.filter(({ value }) => value !== 'content' || kind === 'database' || current === value);
 
-export const levelLabel = (level: AccessLevel): string =>
-  LEVELS.find(({ value }) => value === level)!.label;
+export const levelOf = (level: AccessLevel): Level => LEVELS.find(({ value }) => value === level)!;
+export const levelLabel = (level: AccessLevel): string => levelOf(level).label;

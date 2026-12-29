@@ -25,8 +25,17 @@ export function WorkspaceSettings({ workspace }: { workspace: WorkspaceDto }) {
           <p>{workspace.name}</p>
           <p className="text-muted-foreground">Only workspace owners can change it.</p>
         </SettingsSection>
+        {workspace.role === 'member' && (
+          <SettingsSection title="Your role">
+            <p>Member</p>
+            <p className="text-muted-foreground">
+              You can open the pages in Workspace and the ones shared with you.
+            </p>
+          </SettingsSection>
+        )}
         {workspace.role === 'guest' && me && (
-          <SettingsSection title="Guest access">
+          <SettingsSection title="Your role">
+            <p>Guest</p>
             <p className="text-muted-foreground">You see only the pages shared with you.</p>
             <div>
               <RemoveMember

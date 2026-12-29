@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ErrorState } from '@/components/error-state';
 import { Button } from '@/components/ui/button';
 import { Breadcrumb } from '@/features/pages/breadcrumb';
+import { AccessLevelPill } from '@/features/pages/page-status';
 import { PageMain, PageTabTitle } from '@/features/pages/page-main';
 import { PageSkeleton } from '@/features/pages/page-skeleton';
 import { api } from '@/lib/api-client';
@@ -24,6 +25,7 @@ export function SharedPage({ pageId, isSignedIn }: Props) {
     <main className="flex h-svh flex-col">
       <header className="flex h-11 shrink-0 items-center gap-1 px-3 text-sm">
         {page && <Breadcrumb page={page} pages={data!} />}
+        {page && <AccessLevelPill page={page} />}
         <span className="flex-1" />
         <Button asChild variant="ghost">
           {isSignedIn ? (

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
+  AccessLevel,
   AccessSource,
   GeneralAccessInput,
   PersonAccessInput,
@@ -63,7 +64,7 @@ export class ShareService {
       await this.members.addGuests(workspaceId, strangers, inviter.id);
       await this.grants.save(grantAll(id, invited, level));
     });
-    return { share, emailed: await this.notify(page, invited, inviter) };
+    return { share, emailed: await this.notify(page, invited, level, inviter) };
   }
 
   async configure(
@@ -168,14 +169,19 @@ export class ShareService {
     return { title: visible ? source.snapshot.title : null };
   }
 
-  private notify(page: Page, emails: string[], inviter: UserDto): Promise<boolean> {
+  private notify(
+    page: Page,
+    emails: string[],
+    level: AccessLevel,
+    inviter: UserDto,
+  ): Promise<boolean> {
     const { id, workspaceId, title } = page.snapshot;
     const url = this.web.to(`/w/${workspaceId}/p/${id}`);
     return this.invitations.send(
       emails
         .filter((to) => to !== inviter.email.toLowerCase())
         .map((to) =>
-          shareEmail({ to, inviter: displayName(inviter), page: title || 'Untitled', url }),
+          shareEmail({ to, inviter: displayName(inviter), page: title || 'Untitled', level, url }),
         ),
     );
   }

@@ -1,10 +1,11 @@
 import type { PageDto } from '@nova/shared';
-import type { PageAccess } from '../domain/access.js';
+import type { AccessPath, PageAccess } from '../domain/access.js';
 import type { Page } from '../domain/page.js';
 
 /** Ko'ruvchi ocholmaydigan otaning id'si berilmaydi: sahifa unga ildizdek ko'rinadi. */
 export function toDto(
   page: Page,
+  path: AccessPath,
   access: PageAccess,
   isVisible: (pageId: string) => boolean,
 ): PageDto {
@@ -22,6 +23,7 @@ export function toDto(
     trashedRootId: visibleId(s.trashedRootId),
     access: access.level,
     section: access.section,
+    isPublic: path.webSource !== undefined,
     createdAt: s.createdAt.toISOString(),
     updatedAt: s.updatedAt.toISOString(),
   };

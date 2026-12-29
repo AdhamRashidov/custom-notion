@@ -31,6 +31,8 @@
   --sidebar: #f9f8f7;
   --sidebar-foreground: #5f5e59;
   --sidebar-border: #f0efed;
+  --guest: #fbf3db;
+  --guest-foreground: #8a5a00;
   --option-gray: #e9e8e6;
   --option-brown: #eee0da;
   --option-orange: #fadec9;
@@ -63,6 +65,8 @@
   --sidebar: #202020;
   --sidebar-foreground: #bcbab6;
   --sidebar-border: #2c2c2b;
+  --guest: #4a3b1c;
+  --guest-foreground: #f0c674;
   --option-gray: #4a4a48;
   --option-brown: #603b2c;
   --option-orange: #854c1d;
@@ -101,6 +105,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-guest: var(--guest);
+  --color-guest-foreground: var(--guest-foreground);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-border: var(--sidebar-border);

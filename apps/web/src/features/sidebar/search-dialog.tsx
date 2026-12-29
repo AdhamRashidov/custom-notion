@@ -1,7 +1,6 @@
 'use client';
 
 import type { PageDto } from '@nova/shared';
-import { defaultFilter } from 'cmdk';
 import { useRouter } from 'next/navigation';
 import { useRef } from 'react';
 import {
@@ -9,21 +8,15 @@ import {
   CommandEmpty,
   CommandGroup,
   CommandInput,
-  CommandItem,
   CommandList,
 } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { PageIcon } from '@/features/pages/page-icon';
-import { ancestorsOf, pageTitle } from '@/features/pages/page-tree';
+import { byTitle, PageOption } from '@/features/pages/page-option';
 import { pageHref } from '@/lib/routes';
 import { useUiStore } from '@/lib/ui-store';
 import { useIsMobile } from './use-is-mobile';
 
 type Props = { pages: PageDto[]; open: boolean; onOpenChange: (open: boolean) => void };
-
-/** `value` sahifa id'si: u bo'yicha emas, faqat sarlavha bo'yicha qidiriladi. */
-const byTitle = (_id: string, search: string, [title = '']: string[] = []) =>
-  defaultFilter(title, search);
 
 /** ⌘K bilan ham ochiladi, shuning uchun yopilgach fokus avvalgi joyiga qo'lda qaytariladi. */
 export function SearchDialog({ pages, open, onOpenChange }: Props) {
@@ -52,22 +45,16 @@ export function SearchDialog({ pages, open, onOpenChange }: Props) {
             <CommandEmpty>No results</CommandEmpty>
             <CommandGroup heading="Pages">
               {recent.map((page) => (
-                <CommandItem
+                <PageOption
                   key={page.id}
-                  value={page.id}
-                  keywords={[pageTitle(page)]}
+                  page={page}
+                  pages={pages}
                   onSelect={() => {
                     onOpenChange(false);
                     if (isMobile) closeSidebar();
                     router.push(pageHref(page));
                   }}
-                >
-                  <PageIcon page={page} />
-                  <span className="truncate">{pageTitle(page)}</span>
-                  <span className="text-muted-foreground truncate text-xs">
-                    {ancestorsOf(pages, page).map(pageTitle).join(' / ')}
-                  </span>
-                </CommandItem>
+                />
               ))}
             </CommandGroup>
           </CommandList>

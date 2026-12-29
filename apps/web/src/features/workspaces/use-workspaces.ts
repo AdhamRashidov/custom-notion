@@ -4,16 +4,17 @@ import { api } from '@/lib/api-client';
 
 export const WORKSPACES = ['workspaces'];
 
-export function useWorkspaces() {
+export function useWorkspaces(enabled = true) {
   return useQuery({
     queryKey: WORKSPACES,
     queryFn: () => api<WorkspaceDto[]>('GET', '/workspaces'),
+    enabled,
   });
 }
 
 /** Ro'yxat kelguncha undefined. */
-export function useWorkspaceRole(workspaceId: string): MemberRole | undefined {
-  return useWorkspaces().data?.find((w) => w.id === workspaceId)?.role;
+export function useWorkspaceRole(workspaceId: string, enabled = true): MemberRole | undefined {
+  return useWorkspaces(enabled).data?.find((w) => w.id === workspaceId)?.role;
 }
 
 export function useCreateWorkspace() {

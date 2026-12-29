@@ -58,6 +58,7 @@ describe('sahifani ulashish', () => {
     expect(emailed).toBe(true);
     const letter = t.mailer.messages.findLast((m) => m.to === guest.email);
     expect(letter?.text).toContain(`/w/${owner.workspace.id}/p/${page.id}`);
+    expect(letter?.text).toContain('You can read it.');
 
     const list = await guest.call<PageDto[]>('get', `${base}/pages`);
     expect(list.map((p) => [p.id, p.parentId, p.access, p.section])).toEqual(
@@ -282,6 +283,9 @@ describe('havola orqali ochiq sahifa', () => {
       expect(await status(`/pages/${id}`)).toBe(200);
       expect(await status(`/pages/${id}/content`)).toBe(200);
     }
+    const listed = await owner.call<PageDto[]>('get', `${base}/pages`);
+    const open = listed.filter((p) => p.isPublic).map((p) => p.id);
+    expect(open.sort()).toEqual([page.id, child.id].sort());
     expect(await status(`/pages/${secret.id}`)).toBe(401);
     expect(await status(`/pages/${page.id}/share`)).toBe(401);
     expect(await status(`${base}/pages`)).toBe(401);

@@ -5,8 +5,10 @@ import { useEffect } from 'react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api-client';
 import { pageHref, workspaceHref } from '@/lib/routes';
+import { useUiStore } from '@/lib/ui-store';
 import { editDraft, settleDraft, useDrafts, withDraft } from './page-drafts';
-import { isWithin } from './page-tree';
+import { accessChangeFor, type MoveTarget } from './move-targets';
+import { isWithin, pageTitle } from './page-tree';
 
 const listKey = (workspaceId: string) => ['pages', workspaceId];
 const trashKey = (workspaceId: string) => ['trash', workspaceId];
@@ -198,6 +200,37 @@ function useTreeMutation(
         client.invalidateQueries({ queryKey: ['page'] }),
       ]);
     },
+  });
+}
+
+async function movePage(page: PageDto, target: MoveTarget): Promise<void> {
+  const parentId = target.kind === 'page' ? target.page.id : null;
+  const moved =
+    page.parentId === parentId
+      ? page
+      : await api<PageDto>('POST', `/pages/${page.id}/move`, { parentId, afterId: null });
+  if (target.kind === 'page') return;
+  const change = accessChangeFor(target.section, moved);
+  if (change) await api('PATCH', `/pages/${page.id}/share`, change);
+}
+
+/** Sahifani boshqa joyga ko'chiradi; ochiq sahifa ochiqligicha qoladi. */
+export function useMovePage(page: PageDto) {
+  const client = useQueryClient();
+  const setExpanded = useUiStore((s) => s.setExpanded);
+  return useMutation({
+    mutationFn: (target: MoveTarget) => movePage(page, target),
+    onSuccess: (_moved, target) => {
+      if (target.kind === 'page') setExpanded(target.page.id, true);
+      toast(`Moved to ${target.kind === 'page' ? pageTitle(target.page) : target.label}`);
+    },
+    // Ikki qadamli ko'chirishning birinchisi bajarilgan bo'lishi mumkin: xatoda ham yangilanadi
+    onSettled: () =>
+      Promise.all(
+        [listKey(page.workspaceId), ['page'], ['share'], ['database']].map((queryKey) =>
+          client.invalidateQueries({ queryKey }),
+        ),
+      ),
   });
 }
 

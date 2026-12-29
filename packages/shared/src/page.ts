@@ -57,6 +57,8 @@ export type PageDto = {
   /** So'rovchining shu sahifadagi huquqi */
   access: AccessLevel;
   section: PageSection;
+  /** Havolasi bor hamma o'qiy oladi */
+  isPublic: boolean;
   createdAt: string;
   updatedAt: string;
 };

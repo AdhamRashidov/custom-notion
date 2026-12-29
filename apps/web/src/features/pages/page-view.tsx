@@ -9,6 +9,7 @@ import { pageHref } from '@/lib/routes';
 import { PageMain, PageTabTitle } from './page-main';
 import { PageSkeleton } from './page-skeleton';
 import { PageTopbar } from './page-topbar';
+import { GuestBanner } from '@/features/workspaces/guest-banner';
 import { TrashBanner } from './trash-banner';
 import { usePage } from './use-pages';
 
@@ -35,6 +36,7 @@ export function PageView({ workspaceId, pageId }: { workspaceId: string; pageId:
     <>
       <PageTabTitle page={page} />
       <PageTopbar page={page} pages={pages} />
+      <GuestBanner workspaceId={workspaceId} />
       {page.trashedAt && <TrashBanner page={page} />}
       <PageMain page={page} pages={pages} />
     </>

@@ -1,9 +1,10 @@
 'use client';
 
-import type { AccountDto } from '@nova/shared';
+import type { AccountDto, WorkspaceDto } from '@nova/shared';
 import { Check, ChevronDown, LogOut, Mail, Plus, Settings, UserRoundPlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { GuestBadge } from '@/components/guest-badge';
 import { Initial } from '@/components/initial';
 import {
   DropdownMenu,
@@ -15,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAccounts, useLogout, useMe, useSwitchAccount } from '@/features/auth/use-auth';
 import { countMembers } from '@/features/members/count-members';
+import { roleLabel } from '@/features/members/roles';
 import { SettingsDialog, type SettingsTab } from '@/features/settings/settings-dialog';
 import { CreateWorkspaceDialog } from '@/features/workspaces/create-workspace-dialog';
 import { useWorkspaces } from '@/features/workspaces/use-workspaces';
@@ -49,6 +51,7 @@ export function WorkspaceMenu({ workspaceId }: { workspaceId: string }) {
         >
           <Initial name={current?.name ?? ' '} />
           <span className="truncate">{current?.name}</span>
+          {current?.role === 'guest' && <GuestBadge />}
           <ChevronDown className="text-muted-foreground size-3.5 shrink-0" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-[300px]">
@@ -58,7 +61,8 @@ export function WorkspaceMenu({ workspaceId }: { workspaceId: string }) {
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{current.name}</span>
                 <span className="text-muted-foreground block text-xs">
-                  {current.role === 'guest' ? 'Guest' : countMembers(current.memberCount)}
+                  {roleLabel(current.role)}
+                  {current.role !== 'guest' && ` · ${countMembers(current.memberCount)}`}
                 </span>
               </span>
             </div>
@@ -82,7 +86,7 @@ export function WorkspaceMenu({ workspaceId }: { workspaceId: string }) {
           {workspaces.map((w) => (
             <WorkspaceItem
               key={w.id}
-              name={w.name}
+              workspace={w}
               isCurrent={w.id === workspaceId}
               onSelect={() => router.push(workspaceHref(w.id))}
             />
@@ -121,14 +125,15 @@ export function WorkspaceMenu({ workspaceId }: { workspaceId: string }) {
   );
 }
 
-type WorkspaceItemProps = { name: string; isCurrent?: boolean; onSelect: () => void };
+type WorkspaceItemProps = { workspace: WorkspaceDto; isCurrent?: boolean; onSelect: () => void };
 
-function WorkspaceItem({ name, isCurrent, onSelect }: WorkspaceItemProps) {
+function WorkspaceItem({ workspace: { name, role }, isCurrent, onSelect }: WorkspaceItemProps) {
   return (
     <DropdownMenuItem onSelect={onSelect}>
       <Initial name={name} />
-      <span className="flex-1 truncate">{name}</span>
-      {isCurrent && <Check aria-label="Current workspace" />}
+      <span className="truncate">{name}</span>
+      {role === 'guest' && <GuestBadge />}
+      {isCurrent && <Check aria-label="Current workspace" className="ml-auto" />}
     </DropdownMenuItem>
   );
 }
@@ -144,7 +149,7 @@ function OtherAccount({ account: { id, email, workspaces }, onOpen }: OtherAccou
       <DropdownMenuSeparator />
       <DropdownMenuLabel className="truncate">{email}</DropdownMenuLabel>
       {workspaces.map((w) => (
-        <WorkspaceItem key={w.id} name={w.name} onSelect={() => onOpen(id, workspaceHref(w.id))} />
+        <WorkspaceItem key={w.id} workspace={w} onSelect={() => onOpen(id, workspaceHref(w.id))} />
       ))}
       {workspaces.length === 0 && (
         <DropdownMenuItem onSelect={() => onOpen(id, '/')}>Finish setting up</DropdownMenuItem>
