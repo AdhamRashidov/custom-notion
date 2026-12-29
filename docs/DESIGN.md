@@ -30,10 +30,14 @@ Haqiqiy Notion'dan (app.notion.com, 1280px oyna) 2026-12-28 da o'lchangan. Qaysi
 - Qator: balandligi 30px (oradagi masofa 1px), radius 6px, chetdan 8px. Ikonka 20×20, matn 46px dan boshlanadi.
 - Qator ustiga borilganda: ikonka o'rnida ochish belgisi, o'ngda "+" va "•••".
 - Pastda, chiziq ostida workspace almashtirgich.
+- Bo'limlar: Workspace, Shared, Private; sarlavhasi 28px, 12px matn, ustiga borilganda o'ngda "+". Bo'sh Shared ko'rinmaydi,
+  mehmonda faqat Shared bor.
 
 ## Sahifa
 
 - Yuqori panel 44px; tugmalar 28px, radius 6px, 14px matn. Chapda sahifa nomi.
+- Share oynasi 430px, tugmaning o'ng chetidan ochiladi: taklif qatori, odamlar, General access (Only people invited,
+  Everyone at …, Anyone on the web with link), Copy link. Shaxsiy sahifada tugmada qulf, ulashilganida odamlar belgisi.
 - Kontent kengligi 720px, ichki chekka 8px. Sarlavha 40px/48px, qalinligi 700.
 - Matn 16px/24px. Checkbox va toggle: belgi ustuni 24px, matn undan keyin.
 

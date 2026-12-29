@@ -50,6 +50,20 @@ Buyruqlar va tuzilma: [README.md](README.md). Nima quriladi, nima yo'q: [docs/SC
 - Trash butun daraxtga `trashed_root_id` qo'yadi; ro'yxatda faqat ildiz ko'rinadi va faqat u tiklanadi/o'chiriladi.
   Ildiz butunlay o'chirilganda ostidagi alohida o'chirilgan sahifalar Trash'da mustaqil qoladi.
 
+## Ruxsatlar
+
+- Sahifaga kim nima qila olishini faqat `PageAccessService.open(id, userId, daraja)` hal qiladi; qoidalarning o'zi sof
+  `page/domain/access.ts` da (testi yonida). Sahifaga tegadigan yangi amal albatta shundan o'tadi.
+- Darajalar: `view < content < edit < full`. Eng yaqin sozlama ustun; `workspace_access = 'none'` merosni uzadi.
+  Workspace egasi ham begona shaxsiy sahifani ko'rmaydi.
+- Alohida huquq email bo'yicha (`page_grants`): hisobi yo'q odam o'sha email bilan kirgach ishlaydi.
+- Sahifa otasidan ajralsa (`detach`) amaldagi huquqlar o'ziga ko'chiriladi: joy almashishi uni hech kimga ochib bermaydi.
+- Har bir sahifada `full` huquqli, qo'shilgan odam qoladi. A'zo ketsa yolg'iz boshqargan sahifalari egasiga o'tadi.
+- Mehmon = `guest` roli: `requireMember` uni rad etadi, `requireParticipant` qabul qiladi.
+- Havola orqali o'qish ro'yxatlarga kirmaydi. Marshrutda `@OptionalAuth()` va `@ViewerId()`; web'da `proxy.ts` kirmagan
+  odamga shu manzilning o'zida `SharedPage` ni ko'rsatadi.
+- Web'da tugma va maydonlar `can(page, daraja)` bilan ochiladi. Ko'ruvchiga ko'rinmas otaning id'si berilmaydi.
+
 ## Sahifa kontenti
 
 - Bloklar alohida `page_contents` jadvalida, `json` ustunida (`jsonb` katta sonlarni shishiradi). Saqlash `version` bilan:

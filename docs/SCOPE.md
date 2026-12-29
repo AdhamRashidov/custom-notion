@@ -18,17 +18,25 @@ Manba: loyiha egasi belgilagan skrinshotlar (2026-12-28). Yangi funksiyadan oldi
 - **Yadro uchun zarur, skrinshotda chizilgan bo'lsa ham qoladi:** sahifaning "•••" menyusi (nomlash, ko'chirish, o'chirish)
   va Trash (tiklash). Qoida: asosiy funksiya ishlashi uchun kerak narsa qoladi, yetishmasa qo'shiladi.
 
-## Keyingi bosqich
+- **Share va Guest:** sahifani odamlarga (Full access, Can edit, Can edit content, Can view), butun workspace'ga yoki
+  havolasi bor hammaga ochish; mehmonlar; sidebar'da Workspace, Shared va Private bo'limlari.
 
-- **Share va Guest:** bitta sahifani tashqi odamga ochish; har bir sahifa uchun alohida ruxsat kerak.
+## Keyingi bosqichlar
+
+Egasi 2026-12-28 da kengaytirdi: Notion'ning pullik va AI bo'lmagan hamma qismi kerak. Tartib:
+
+1. Birga tahrirlash (real vaqtda).
+2. Rasm va fayllar: bloklar va Files ustuni.
+3. Database ko'rinishlari (Board, Calendar va boshqalar), Group, Person ustuni, qatorni nusxalash, muddat eslatmalari.
+4. Prodga chiqish: deploy, domen, pochta xizmati, zaxira nusxa, workspace va hisobni o'chirish.
 
 ## Hozircha kerak emas
 
 - **Pullik:** Upgrade va tarif belgilari.
 - **AI:** Ask AI, Notion AI, AI Autofill, Start transcribing.
-- **Sidebar:** Inbox va yangi sahifa ikonkalari, Home/Chat/Calendar tablari, Recents, Teamspaces, "Private" sarlavhasi,
+- **Sidebar:** Inbox va yangi sahifa ikonkalari, Home/Chat/Calendar tablari, Recents, Teamspaces,
   Customize sidebar, Connect apps, yordam va ilovalar ikonkalari.
-- **Sahifa yuqorisi:** "Private" belgisi, "Edited", Share, havola, yulduzcha va Favorites.
+- **Sahifa yuqorisi:** "Edited", yulduzcha va Favorites.
 - **Boshlash tugmalari:** Form, Templates.
-- **Database:** Group, Conditional color, Copy link to view va butun "Data source settings"
+- **Database:** Conditional color, Copy link to view va butun "Data source settings"
   (Source, Edit properties, Automations, Turn into, More).
