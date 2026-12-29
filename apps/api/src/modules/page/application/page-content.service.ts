@@ -19,7 +19,7 @@ export class PageContentService {
     @Inject(UnitOfWork) private readonly uow: UnitOfWork,
   ) {}
 
-  async get(pageId: string, userId: string): Promise<PageContentDto> {
+  async get(pageId: string, userId: string | null): Promise<PageContentDto> {
     await this.pages.get(pageId, userId);
     return (await this.contents.find(pageId)) ?? { blocks: [], version: 0 };
   }
@@ -31,7 +31,7 @@ export class PageContentService {
   ): Promise<PageContentSavedDto> {
     return this.uow.run(async () => {
       // Ruxsat va trash tekshiruvi shu yerda; sahifaning tahrirlangan vaqti ham yangilanadi
-      await this.pages.update(pageId, {}, userId);
+      await this.pages.touch(pageId, userId, 'content');
       const saved = await this.contents.save(pageId, blocks, version);
       if (saved !== null) return { version: saved };
       if (await this.alreadySaved(pageId, blocks, version)) return { version: version + 1 };

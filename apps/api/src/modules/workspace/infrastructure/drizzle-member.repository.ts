@@ -45,7 +45,11 @@ export class DrizzleMemberRepository extends MemberRepository {
     await this.db.client
       .insert(workspaceMembers)
       .values({ workspaceId, userId, role })
-      .onConflictDoNothing();
+      .onConflictDoUpdate({
+        target: [workspaceMembers.workspaceId, workspaceMembers.userId],
+        set: { role },
+        setWhere: eq(workspaceMembers.role, 'guest'),
+      });
   }
 
   async setRole(workspaceId: string, userId: string, role: WorkspaceRole): Promise<void> {
@@ -78,7 +82,10 @@ export class DrizzleMemberRepository extends MemberRepository {
       .values(invites)
       .onConflictDoUpdate({
         target: [workspaceInvites.workspaceId, workspaceInvites.email],
-        set: { role: sql`excluded.role`, invitedBy: sql`excluded.invited_by` },
+        set: {
+          role: sql`case when excluded.role = 'guest' then ${workspaceInvites.role} else excluded.role end`,
+          invitedBy: sql`excluded.invited_by`,
+        },
       });
   }
 
@@ -98,7 +105,26 @@ export class DrizzleMemberRepository extends MemberRepository {
       )
       insert into workspace_members (workspace_id, user_id, role)
       select workspace_id, user_id, role from accepted
-      on conflict do nothing`);
+      on conflict (workspace_id, user_id) do update set role = excluded.role
+      where workspace_members.role = 'guest'`);
+  }
+
+  async revokeGrants(workspaceId: string, email: string, heirEmail: string): Promise<void> {
+    await this.db.client.execute(sql`
+      with revoked as (
+        delete from page_grants g using pages p
+        where p.id = g.page_id and p.workspace_id = ${workspaceId} and g.email = lower(${email})
+        returning g.page_id, g.level
+      )
+      insert into page_grants (page_id, email, level)
+      select r.page_id, lower(${heirEmail}), 'full' from revoked r join pages p on p.id = r.page_id
+      where r.level = 'full' and p.workspace_access <> 'full' and not exists (
+        select 1 from page_grants other
+        join users u on lower(u.email) = other.email
+        join workspace_members m on m.user_id = u.id and m.workspace_id = ${workspaceId}
+        where other.page_id = r.page_id and other.level = 'full' and other.email <> lower(${email})
+      )
+      on conflict (page_id, email) do update set level = 'full'`);
   }
 
   async inviteToken(workspaceId: string): Promise<string | null> {

@@ -1,9 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { WorkspaceRole } from '@nova/shared';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { Database } from '../../../shared/infrastructure/database/database.js';
-import { workspaceMembers, workspaces } from '../../../shared/infrastructure/database/schema.js';
-import type { Membership, Workspace } from '../domain/workspace.js';
+import {
+  users,
+  workspaceMembers,
+  workspaces,
+} from '../../../shared/infrastructure/database/schema.js';
+import type { Membership, Participant, Workspace } from '../domain/workspace.js';
 import { WorkspaceRepository } from '../domain/workspace.repository.js';
 import { memberCount } from './member-count.js';
 
@@ -37,13 +40,14 @@ export class DrizzleWorkspaceRepository extends WorkspaceRepository {
       .orderBy(asc(workspaces.createdAt), asc(workspaces.id));
   }
 
-  async findRole(workspaceId: string, userId: string): Promise<WorkspaceRole | null> {
+  async findParticipant(workspaceId: string, userId: string): Promise<Participant | null> {
     const [row] = await this.db.client
-      .select({ role: workspaceMembers.role })
+      .select({ email: sql<string>`lower(${users.email})`, role: workspaceMembers.role })
       .from(workspaceMembers)
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
       .where(
         and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)),
       );
-    return row?.role ?? null;
+    return row ?? null;
   }
 }

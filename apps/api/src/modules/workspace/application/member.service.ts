@@ -1,34 +1,35 @@
 import { randomBytes } from 'node:crypto';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type {
   InviteInput,
   InviteLinkDto,
   InviteResultDto,
+  MemberRole,
   MembersDto,
   UserDto,
   WorkspaceDto,
   WorkspaceRole,
 } from '@nova/shared';
-import { Mailer } from '../../../shared/application/mailer.js';
 import { RateLimiter } from '../../../shared/application/rate-limiter.js';
 import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
 import { WebUrl } from '../../../shared/application/web-url.js';
 import { ForbiddenError, NotFoundError } from '../../../shared/domain/domain-error.js';
 import { type LinkedWorkspace, MemberRepository } from '../domain/member.repository.js';
 import { assertCanLoseOwner, inviteLimit, isInviteToken } from '../domain/members.js';
-import { canManageWorkspace } from '../domain/workspace.js';
+import { canManageWorkspace, type Participant } from '../domain/workspace.js';
+import { displayName, InvitationMailer } from './invitation-mailer.js';
 import { inviteEmail } from './invite-email.js';
 import { WorkspaceService } from './workspace.service.js';
 
+export type DirectoryEntry = { name: string | null; role: MemberRole | 'pending' };
+
 @Injectable()
 export class MemberService {
-  private readonly logger = new Logger(MemberService.name);
-
   constructor(
     @Inject(MemberRepository) private readonly members: MemberRepository,
     @Inject(WorkspaceService) private readonly workspaces: WorkspaceService,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
-    @Inject(Mailer) private readonly mailer: Mailer,
+    @Inject(InvitationMailer) private readonly invitations: InvitationMailer,
     @Inject(WebUrl) private readonly web: WebUrl,
     @Inject(UnitOfWork) private readonly uow: UnitOfWork,
   ) {}
@@ -52,7 +53,9 @@ export class MemberService {
   ): Promise<InviteResultDto> {
     await this.requireOwner(workspaceId, inviter.id);
     const joined = new Set(
-      (await this.members.list(workspaceId)).map((m) => m.email.toLowerCase()),
+      (await this.members.list(workspaceId))
+        .filter((m) => m.role !== 'guest')
+        .map((m) => m.email.toLowerCase()),
     );
     const fresh = [...new Set(emails)].filter((email) => !joined.has(email));
     await this.limiter.consume(inviteLimit(inviter.id), fresh.length);
@@ -66,8 +69,14 @@ export class MemberService {
   }
 
   async cancelInvite(workspaceId: string, inviteId: string, userId: string): Promise<void> {
-    await this.requireOwner(workspaceId, userId);
-    await this.members.removeInvite(workspaceId, inviteId);
+    const { email: heir } = await this.requireOwner(workspaceId, userId);
+    await this.uow.run(async () => {
+      await this.members.lock(workspaceId);
+      const invite = (await this.members.listInvites(workspaceId)).find((i) => i.id === inviteId);
+      if (!invite) return;
+      await this.members.removeInvite(workspaceId, inviteId);
+      await this.members.revokeGrants(workspaceId, invite.email, heir);
+    });
   }
 
   changeRole(workspaceId: string, memberId: string, role: WorkspaceRole, userId: string) {
@@ -84,9 +93,13 @@ export class MemberService {
   remove(workspaceId: string, memberId: string, userId: string): Promise<void> {
     return this.uow.run(async () => {
       await this.members.lock(workspaceId);
-      if (memberId === userId) await this.workspaces.requireMember(workspaceId, userId);
+      if (memberId === userId) await this.workspaces.requireParticipant(workspaceId, userId);
       else await this.requireOwner(workspaceId, userId);
-      assertCanLoseOwner(await this.members.list(workspaceId), memberId);
+      const members = await this.members.list(workspaceId);
+      assertCanLoseOwner(members, memberId);
+      const leaving = members.find((m) => m.id === memberId)!;
+      const heir = members.find((m) => m.role === 'owner' && m.id !== memberId)!;
+      await this.members.revokeGrants(workspaceId, leaving.email, heir.email);
       await this.members.remove(workspaceId, memberId);
     });
   }
@@ -116,24 +129,51 @@ export class MemberService {
     return this.members.acceptInvites([email]);
   }
 
-  private async requireOwner(workspaceId: string, userId: string): Promise<void> {
-    const role = await this.workspaces.requireMember(workspaceId, userId);
-    if (!canManageWorkspace(role)) throw new ForbiddenError('Only workspace owners can do this');
+  /** Workspace'dagi hamma: a'zolar, mehmonlar va hali kirmaganlar (`pending`). Kalit: email. */
+  async directory(workspaceId: string): Promise<Map<string, DirectoryEntry>> {
+    const [members, invites] = await Promise.all([
+      this.members.list(workspaceId),
+      this.members.listInvites(workspaceId),
+    ]);
+    return new Map<string, DirectoryEntry>([
+      ...invites.map(({ email }) => [email, { name: null, role: 'pending' }] as const),
+      ...members.map(({ email, name, role }) => [email.toLowerCase(), { name, role }] as const),
+    ]);
   }
 
-  /** Xat ketmasa ham taklif amal qiladi, shuning uchun bu xato emas, natijada bildiriladi. */
+  /** Bitta sahifa ochilgan odam; workspace'ning qolgan qismini ko'rmaydi. */
+  async addGuests(workspaceId: string, emails: string[], invitedBy: string): Promise<void> {
+    await this.members.saveInvites(
+      emails.map((email) => ({ workspaceId, email, role: 'guest', invitedBy })),
+    );
+    await this.members.acceptInvites(emails);
+  }
+
+  /** Oxirgi sahifasi yopilgan mehmon ro'yxatda qolmaydi; a'zolarga tegmaydi. */
+  async removeGuest(workspaceId: string, email: string): Promise<void> {
+    const [members, invites] = await Promise.all([
+      this.members.list(workspaceId),
+      this.members.listInvites(workspaceId),
+    ]);
+    const guest = members.find((m) => m.role === 'guest' && m.email.toLowerCase() === email);
+    if (guest) await this.members.remove(workspaceId, guest.id);
+    const invite = invites.find((i) => i.role === 'guest' && i.email === email);
+    if (invite) await this.members.removeInvite(workspaceId, invite.id);
+  }
+
+  private async requireOwner(workspaceId: string, userId: string): Promise<Participant> {
+    const participant = await this.workspaces.requireParticipant(workspaceId, userId);
+    if (!canManageWorkspace(participant.role)) {
+      throw new ForbiddenError('Only workspace owners can do this');
+    }
+    return participant;
+  }
+
   private async notify(workspaceId: string, emails: string[], inviter: UserDto): Promise<boolean> {
     const { name } = await this.workspaces.get(workspaceId, inviter.id);
     const url = this.web.to(`/w/${workspaceId}`);
-    const results = await Promise.allSettled(
-      emails.map((to) =>
-        this.mailer.send(
-          inviteEmail({ to, inviter: inviter.name || inviter.email, workspace: name, url }),
-        ),
-      ),
+    return this.invitations.send(
+      emails.map((to) => inviteEmail({ to, inviter: displayName(inviter), workspace: name, url })),
     );
-    const failed = results.filter((r) => r.status === 'rejected');
-    for (const { reason } of failed) this.logger.error(`Taklif xati ketmadi: ${String(reason)}`);
-    return failed.length === 0;
   }
 }

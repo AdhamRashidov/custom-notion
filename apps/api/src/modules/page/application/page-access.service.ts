@@ -1,0 +1,134 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { type AccessLevel, allows, type PageDto } from '@nova/shared';
+import {
+  ForbiddenError,
+  NotFoundError,
+  UnauthenticatedError,
+} from '../../../shared/domain/domain-error.js';
+import { WorkspaceService } from '../../workspace/application/workspace.service.js';
+import {
+  type AccessPath,
+  AccessTree,
+  type PageAccess,
+  rootAccess,
+  type Viewer,
+} from '../domain/access.js';
+import { GrantRepository } from '../domain/grant.repository.js';
+import type { Page } from '../domain/page.js';
+import { PageRepository } from '../domain/page.repository.js';
+import { toDto } from './page-dto.js';
+
+/** Ruxsat berilgan sahifa. `viaWeb`: faqat havola orqali ochiq, workspace'da bunga huquqi yo'q. */
+export type OpenedPage = {
+  page: Page;
+  path: AccessPath;
+  access: PageAccess;
+  viaWeb: boolean;
+  viewer: Viewer;
+  dto: PageDto;
+};
+
+const PUBLIC_ACCESS: PageAccess = { level: 'view', section: 'shared' };
+
+/** Sahifaga kim nima qila olishini hal qiladigan yagona joy. */
+@Injectable()
+export class PageAccessService {
+  constructor(
+    @Inject(PageRepository) private readonly pages: PageRepository,
+    @Inject(GrantRepository) private readonly grants: GrantRepository,
+    @Inject(WorkspaceService) private readonly workspaces: WorkspaceService,
+  ) {}
+
+  /** Ko'ra olmaydigan odamga 404 (mavjudligi oshkor bo'lmaydi), huquqi yetmasa 403. */
+  async open(id: string, userId: string | null, needed: AccessLevel): Promise<OpenedPage> {
+    const { page, path, parent } = await this.locate(id);
+    const viewer = await this.viewer(page.snapshot.workspaceId, userId);
+    const own = path.resolve(viewer);
+    const access = own ?? (path.webSource ? PUBLIC_ACCESS : null);
+    if (!access) {
+      throw userId
+        ? new NotFoundError('Page not found')
+        : new UnauthenticatedError('Please log in');
+    }
+    if (!allows(access.level, needed)) {
+      throw new ForbiddenError('You don’t have permission to do this');
+    }
+    const parentVisible = parent !== null && this.isVisible(parent, viewer);
+    const dto = toDto(page, access, parentVisible);
+    return { page, path, access, viaWeb: !own, viewer, dto };
+  }
+
+  /** Workspace ro'yxatlari: faqat havola orqali ochiq sahifalar bunga kirmaydi. */
+  async visible(workspaceId: string, userId: string, pages: Page[]): Promise<PageDto[]> {
+    const viewer = await this.requireViewer(workspaceId, userId);
+    const tree = new AccessTree(pages, await this.grants.forWorkspace(workspaceId));
+    return this.project(tree, pages, (path) => path.resolve(viewer));
+  }
+
+  /** Sahifa bilan birga ochiladigan daraxt: ko'rinadigan eng yuqori otasidan pastdagi hammasi. */
+  async surroundings(id: string, userId: string | null): Promise<PageDto[]> {
+    const { viewer } = await this.open(id, userId, 'view');
+    const above = await this.pages.path(id);
+    const upper = new AccessTree(above, await this.grants.forPages(above.map(idOf)));
+    const hidden = above.findIndex((page) => !this.isVisible(upper.path(page), viewer));
+    const root = above.at(hidden === -1 ? -1 : hidden - 1)!;
+    const below = await this.pages.activeSubtree(idOf(root));
+    const known = [...above, ...below];
+    const tree = new AccessTree(known, await this.grants.forPages(known.map(idOf)));
+    return this.project(
+      tree,
+      below,
+      (path) => path.resolve(viewer) ?? (path.webSource ? PUBLIC_ACCESS : null),
+    );
+  }
+
+  async locate(id: string): Promise<{ page: Page; path: AccessPath; parent: AccessPath | null }> {
+    const pages = await this.pages.path(id);
+    const [page, parent] = pages;
+    if (!page) throw new NotFoundError('Page not found');
+    const tree = new AccessTree(pages, await this.grants.forPages(pages.map(idOf)));
+    return { page, path: tree.path(page), parent: parent ? tree.path(parent) : null };
+  }
+
+  /**
+   * Sahifa otasidan ajralganda uni kim ko'rgan bo'lsa o'shalar ko'raveradi: meros huquqlar sahifaning
+   * o'ziga yoziladi. Aks holda yopiq joydan chiqqan sahifa butun workspace'ga ochilib qolardi.
+   */
+  async detach(id: string): Promise<void> {
+    const { path } = await this.locate(id);
+    await this.pages.setAccess(id, {
+      workspaceAccess: rootAccess(path.workspaceAccess),
+      webAccess: path.webSource !== undefined,
+    });
+    await this.grants.save(path.grants.map(({ email, level }) => ({ pageId: id, email, level })));
+  }
+
+  async requireViewer(workspaceId: string, userId: string): Promise<NonNullable<Viewer>> {
+    const { email, role } = await this.workspaces.requireParticipant(workspaceId, userId);
+    return { email, isMember: role !== 'guest' };
+  }
+
+  private async viewer(workspaceId: string, userId: string | null): Promise<Viewer> {
+    const participant = userId ? await this.workspaces.findParticipant(workspaceId, userId) : null;
+    return participant && { email: participant.email, isMember: participant.role !== 'guest' };
+  }
+
+  private isVisible(path: AccessPath, viewer: Viewer): boolean {
+    return path.resolve(viewer) !== null || path.webSource !== undefined;
+  }
+
+  private project(
+    tree: AccessTree,
+    pages: Page[],
+    resolve: (path: AccessPath) => PageAccess | null,
+  ): PageDto[] {
+    const levels = new Map(pages.map((page) => [idOf(page), resolve(tree.path(page))]));
+    return pages.flatMap((page) => {
+      const access = levels.get(idOf(page));
+      const parentVisible = Boolean(levels.get(page.snapshot.parentId ?? ''));
+      return access ? [toDto(page, access, parentVisible)] : [];
+    });
+  }
+}
+
+const idOf = (page: Page) => page.snapshot.id;

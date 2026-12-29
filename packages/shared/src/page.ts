@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AccessLevel, PageSection } from './access.js';
 import { idSchema, textSchema } from './primitives.js';
 
 export const PAGE_TITLE_MAX = 500;
@@ -16,6 +17,8 @@ export const createPageSchema = z.object({
   title: title.default(''),
   icon: icon.nullable().default(null),
   kind: z.enum(PAGE_KINDS).default('page'),
+  /** Faqat ildizda: sahifani hozircha yaratuvchining o'zi ko'radi */
+  isPrivate: z.boolean().default(false),
 });
 export type CreatePageInput = z.input<typeof createPageSchema>;
 /** Sukut qiymatlari to'ldirilgan ko'rinishi */
@@ -41,6 +44,7 @@ export type MovePageInput = z.infer<typeof movePageSchema>;
 export type PageDto = {
   id: string;
   workspaceId: string;
+  /** Otasi ko'ruvchiga yopiq bo'lsa ham null */
   parentId: string | null;
   kind: PageKind;
   title: string;
@@ -50,6 +54,9 @@ export type PageDto = {
   trashedAt: string | null;
   /** Qaysi sahifa bilan birga trash'ga tushgan; faqat o'sha sahifa tiklanadi yoki o'chiriladi */
   trashedRootId: string | null;
+  /** So'rovchining shu sahifadagi huquqi */
+  access: AccessLevel;
+  section: PageSection;
   createdAt: string;
   updatedAt: string;
 };

@@ -1,15 +1,18 @@
 import {
+  ACCESS_LEVELS,
   type ContentBlock,
+  MEMBER_ROLES,
   PAGE_KINDS,
   type Property,
   type RowValues,
   type TableView,
   USE_CASES,
-  WORKSPACE_ROLES,
+  WORKSPACE_ACCESS,
 } from '@nova/shared';
 import { isNotNull, sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
+  boolean,
   customType,
   index,
   integer,
@@ -119,7 +122,7 @@ export const workspaceInvites = pgTable(
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     /** Doim kichik harfda. */
     email: text().notNull(),
-    role: text({ enum: WORKSPACE_ROLES }).notNull(),
+    role: text({ enum: MEMBER_ROLES }).notNull(),
     invitedBy: uuid('invited_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -138,7 +141,7 @@ export const workspaceMembers = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    role: text({ enum: WORKSPACE_ROLES }).notNull(),
+    role: text({ enum: MEMBER_ROLES }).notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.workspaceId, t.userId] }),
@@ -158,6 +161,10 @@ export const pages = pgTable(
     title: text().notNull(),
     icon: text(),
     position: orderKey().notNull(),
+    /** Workspace a'zolarining huquqi; null = otasidagidek, ildizda esa to'liq. */
+    workspaceAccess: text('workspace_access', { enum: WORKSPACE_ACCESS }),
+    /** Havolasi bor har kim o'qiy oladi. */
+    webAccess: boolean('web_access').notNull().default(false),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     trashedAt: timestamp('trashed_at', { withTimezone: true }),
     /** Qaysi sahifa o'chirilganda bu ham trash'ga tushgan (o'zi bo'lsa: ildiz). */
@@ -170,6 +177,20 @@ export const pages = pgTable(
     index('pages_parent_idx').on(t.parentId),
     index('pages_trashed_root_idx').on(t.trashedRootId).where(isNotNull(t.trashedRootId)),
   ],
+);
+
+/** Alohida odamlarga berilgan huquq. Email bo'yicha: hali ro'yxatdan o'tmagan odamga ham beriladi. */
+export const pageGrants = pgTable(
+  'page_grants',
+  {
+    pageId: uuid('page_id')
+      .notNull()
+      .references(() => pages.id, { onDelete: 'cascade' }),
+    /** Doim kichik harfda. */
+    email: text().notNull(),
+    level: text({ enum: ACCESS_LEVELS }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.pageId, t.email] }), index('page_grants_email_idx').on(t.email)],
 );
 
 /** Alohida jadval: sahifalar ro'yxati og'ir kontentni birga o'qimaydi. */

@@ -9,6 +9,7 @@ const active = Page.create({
   icon: null,
   position: 'a0',
   createdBy: 'u',
+  isPrivate: false,
 });
 const trashedWith = (trashedRootId: string) =>
   Page.restoreFrom({ ...active.snapshot, trashedAt: new Date(), trashedRootId });

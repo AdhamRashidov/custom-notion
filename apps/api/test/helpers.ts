@@ -98,6 +98,8 @@ export async function signUp(
     workspace: workspace!,
     createPage: (title: string, parentId: string | null = null) =>
       call<PageDto>('post', `${base}/pages`, { title, parentId }),
+    createInside: (parentId: string, workspacePath = base) =>
+      call<PageDto>('post', `${workspacePath}/pages`, { parentId }),
     titles: async (parentId: string | null = null) =>
       (await call<PageDto[]>('get', `${base}/pages`))
         .filter((p) => p.parentId === parentId)

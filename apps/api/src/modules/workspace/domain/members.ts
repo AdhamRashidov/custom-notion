@@ -1,4 +1,4 @@
-import type { MemberDto, WorkspaceRole } from '@nova/shared';
+import type { MemberDto, MemberRole } from '@nova/shared';
 import type { RateLimit } from '../../../shared/domain/rate-limit.js';
 import { NotFoundError, RuleViolationError } from '../../../shared/domain/domain-error.js';
 
@@ -6,7 +6,7 @@ import { NotFoundError, RuleViolationError } from '../../../shared/domain/domain
 export function assertCanLoseOwner(members: MemberDto[], userId: string): void {
   const member = members.find((m) => m.id === userId);
   if (!member) throw new NotFoundError('Member not found');
-  const isOwner = (role: WorkspaceRole) => role === 'owner';
+  const isOwner = (role: MemberRole) => role === 'owner';
   if (isOwner(member.role) && members.filter((m) => isOwner(m.role)).length === 1) {
     throw new RuleViolationError(
       'A workspace needs at least one owner. Make someone else an owner first',

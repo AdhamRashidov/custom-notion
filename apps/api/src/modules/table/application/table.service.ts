@@ -32,7 +32,7 @@ export class TableService {
     @Inject(UnitOfWork) private readonly uow: UnitOfWork,
   ) {}
 
-  async get(id: string, userId: string): Promise<DatabaseDto> {
+  async get(id: string, userId: string | null): Promise<DatabaseDto> {
     assertDatabase(await this.pages.get(id, userId));
     const [table, values] = await Promise.all([this.tables.find(id), this.tables.values(id)]);
     return { ...table.snapshot, values };
@@ -101,7 +101,7 @@ export class TableService {
     return this.uow.run(async () => {
       const row = await this.pages.create(
         workspaceId,
-        { parentId: databaseId, title, icon: null, kind: 'page' },
+        { parentId: databaseId, title, icon: null, kind: 'page', isPrivate: false },
         userId,
       );
       await this.writeValues(databaseId, row.id, values);
@@ -113,7 +113,7 @@ export class TableService {
   /** Sahifaning tahrirlangan vaqti ham yangilanadi. */
   setValue(rowId: string, { propertyId, value }: SetValueInput, userId: string): Promise<PageDto> {
     return this.uow.run(async () => {
-      const row = await this.pages.update(rowId, {}, userId);
+      const row = await this.pages.touch(rowId, userId, 'content');
       if (!row.parentId) throw new NotFoundError('Property not found');
       await this.writeValues(row.parentId, rowId, { [propertyId]: value });
       return row;
@@ -154,7 +154,7 @@ export class TableService {
     apply: (table: Table) => void | Promise<void>,
   ): Promise<DatabaseSchemaDto> {
     return this.uow.run(async () => {
-      assertDatabase(await this.pages.update(id, {}, userId));
+      assertDatabase(await this.pages.touch(id, userId, 'edit'));
       const table = await this.tables.lock(id, 'write');
       await apply(table);
       await this.tables.save(id, table);

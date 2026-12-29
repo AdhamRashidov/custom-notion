@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { WorkspaceDto, WorkspaceRole } from '@nova/shared';
+import type { MemberRole, WorkspaceDto } from '@nova/shared';
 import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
 import { ForbiddenError, NotFoundError } from '../../../shared/domain/domain-error.js';
-import { canManageWorkspace, createWorkspace } from '../domain/workspace.js';
+import { canManageWorkspace, createWorkspace, type Participant } from '../domain/workspace.js';
 import { WorkspaceRepository } from '../domain/workspace.repository.js';
 
 @Injectable()
@@ -37,9 +37,19 @@ export class WorkspaceService {
   }
 
   /** Begona workspace mavjudligini oshkor qilmaslik uchun 403 emas, 404 qaytariladi. */
-  async requireMember(workspaceId: string, userId: string): Promise<WorkspaceRole> {
-    const role = await this.workspaces.findRole(workspaceId, userId);
-    if (!role) throw new NotFoundError('Workspace not found');
+  async requireMember(workspaceId: string, userId: string): Promise<MemberRole> {
+    const { role } = await this.requireParticipant(workspaceId, userId);
+    if (role === 'guest') throw new ForbiddenError('Only workspace members can do this');
     return role;
+  }
+
+  async requireParticipant(workspaceId: string, userId: string): Promise<Participant> {
+    const participant = await this.findParticipant(workspaceId, userId);
+    if (!participant) throw new NotFoundError('Workspace not found');
+    return participant;
+  }
+
+  findParticipant(workspaceId: string, userId: string): Promise<Participant | null> {
+    return this.workspaces.findParticipant(workspaceId, userId);
   }
 }

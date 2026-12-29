@@ -18,7 +18,11 @@ import {
   updateViewSchema,
   type UserDto,
 } from '@nova/shared';
-import { CurrentUser } from '../../../shared/presentation/auth.decorators.js';
+import {
+  CurrentUser,
+  OptionalAuth,
+  ViewerId,
+} from '../../../shared/presentation/auth.decorators.js';
 import { IdPipe, ZodPipe } from '../../../shared/presentation/zod.pipe.js';
 import { TableService } from '../application/table.service.js';
 
@@ -27,8 +31,9 @@ export class TableController {
   constructor(@Inject(TableService) private readonly tables: TableService) {}
 
   @Get('databases/:id')
-  get(@Param('id', IdPipe) id: string, @CurrentUser() user: UserDto) {
-    return this.tables.get(id, user.id);
+  @OptionalAuth()
+  get(@Param('id', IdPipe) id: string, @ViewerId() viewerId: string | null) {
+    return this.tables.get(id, viewerId);
   }
 
   @Patch('databases/:id/view')

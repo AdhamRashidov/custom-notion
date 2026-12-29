@@ -22,7 +22,11 @@ import {
   updatePageSchema,
   type UserDto,
 } from '@nova/shared';
-import { CurrentUser } from '../../../shared/presentation/auth.decorators.js';
+import {
+  CurrentUser,
+  OptionalAuth,
+  ViewerId,
+} from '../../../shared/presentation/auth.decorators.js';
 import { LargeJsonBody } from '../../../shared/presentation/large-json-body.js';
 import { IdPipe, ZodPipe } from '../../../shared/presentation/zod.pipe.js';
 import { PageContentService } from '../application/page-content.service.js';
@@ -55,8 +59,15 @@ export class PageController {
   }
 
   @Get('pages/:id')
-  get(@Param('id', IdPipe) id: string, @CurrentUser() user: UserDto) {
-    return this.pages.get(id, user.id);
+  @OptionalAuth()
+  get(@Param('id', IdPipe) id: string, @ViewerId() viewerId: string | null) {
+    return this.pages.get(id, viewerId);
+  }
+
+  @Get('pages/:id/surroundings')
+  @OptionalAuth()
+  surroundings(@Param('id', IdPipe) id: string, @ViewerId() viewerId: string | null) {
+    return this.pages.surroundings(id, viewerId);
   }
 
   @Patch('pages/:id')
@@ -69,8 +80,9 @@ export class PageController {
   }
 
   @Get('pages/:id/content')
-  content(@Param('id', IdPipe) id: string, @CurrentUser() user: UserDto) {
-    return this.contents.get(id, user.id);
+  @OptionalAuth()
+  content(@Param('id', IdPipe) id: string, @ViewerId() viewerId: string | null) {
+    return this.contents.get(id, viewerId);
   }
 
   @Put('pages/:id/content')

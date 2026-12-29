@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { PageKind } from '@nova/shared';
+import type { PageKind, WorkspaceAccess } from '@nova/shared';
 import { RuleViolationError } from '../../../shared/domain/domain-error.js';
 
 export type PageState = {
@@ -10,6 +10,8 @@ export type PageState = {
   title: string;
   icon: string | null;
   position: string;
+  workspaceAccess: WorkspaceAccess | null;
+  webAccess: boolean;
   createdBy: string | null;
   trashedAt: Date | null;
   trashedRootId: string | null;
@@ -20,7 +22,7 @@ export type PageState = {
 type NewPage = Pick<
   PageState,
   'workspaceId' | 'parentId' | 'kind' | 'title' | 'icon' | 'position' | 'createdBy'
->;
+> & { isPrivate: boolean };
 
 export const pageInTrashError = () =>
   new RuleViolationError('This page is in Trash. Restore it first');
@@ -29,11 +31,13 @@ export const pageInTrashError = () =>
 export class Page {
   private constructor(readonly snapshot: Readonly<PageState>) {}
 
-  static create(input: NewPage): Page {
+  static create({ isPrivate, ...input }: NewPage): Page {
     const now = new Date();
     return new Page({
       ...input,
       id: randomUUID(),
+      workspaceAccess: isPrivate ? 'none' : null,
+      webAccess: false,
       trashedAt: null,
       trashedRootId: null,
       createdAt: now,
