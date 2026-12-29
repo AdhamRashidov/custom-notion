@@ -55,7 +55,8 @@ Buyruqlar va tuzilma: [README.md](README.md). Nima quriladi, nima yo'q: [docs/SC
 
 - Sahifaga kim nima qila olishini faqat `PageAccessService.open(id, userId, daraja)` hal qiladi; qoidalarning o'zi sof
   `page/domain/access.ts` da (testi yonida). Sahifaga tegadigan yangi amal albatta shundan o'tadi.
-- Darajalar: `view < content < edit < full`. Eng yaqin sozlama ustun; `workspace_access = 'none'` merosni uzadi.
+- Darajalar: `view < content < edit < full`. Eng yaqin sozlama ustun; odamning o'ziga berilgani hammanikidan ustun
+  (a'zoga `view` berilsa faqat o'qiydi, Notion'da esa kattasi yutadi); `workspace_access = 'none'` merosni uzadi.
   Workspace egasi ham begona shaxsiy sahifani ko'rmaydi.
 - Alohida huquq email bo'yicha (`page_grants`): hisobi yo'q odam o'sha email bilan kirgach ishlaydi.
 - Daraxt yoki a'zolar o'zgarganda `AccessKeeperService` ishlaydi: `detach` (otasidan ajralganda huquqlar o'ziga ko'chadi),

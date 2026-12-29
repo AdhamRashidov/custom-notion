@@ -14,6 +14,9 @@ export class ApiError extends Error {
   }
 }
 
+export const isForbidden = (error: unknown) =>
+  error instanceof ApiError && error.code === 'FORBIDDEN';
+
 const OFFLINE: ApiFailure['error'] = {
   code: 'INTERNAL',
   message: "Can't reach the server. Check your connection and try again.",

@@ -25,7 +25,7 @@ export const inviteSchema = z.object({
   role,
 });
 export type InviteInput = z.infer<typeof inviteSchema>;
-export const memberRoleSchema = z.object({ role });
+export const memberRoleSchema = z.object({ role: z.enum(MEMBER_ROLES) });
 export type MemberRoleInput = z.infer<typeof memberRoleSchema>;
 export const inviteLinkSchema = z.object({ enabled: z.boolean() });
 export type InviteLinkInput = z.infer<typeof inviteLinkSchema>;

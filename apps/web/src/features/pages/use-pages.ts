@@ -24,6 +24,7 @@ export function usePages(workspaceId: string) {
     queryKey: listKey(workspaceId),
     queryFn: () => api<PageDto[]>('GET', `/workspaces/${workspaceId}/pages`),
     select: (pages) => pages.map((p) => withDraft(p, drafts)),
+    refetchOnWindowFocus: 'always', // huquqni boshqa odam o'zgartirgan bo'lishi mumkin
   });
 }
 

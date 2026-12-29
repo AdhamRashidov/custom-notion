@@ -3,9 +3,9 @@ import type {
   InviteLinkDto,
   InvitePreviewDto,
   InviteResultDto,
+  MemberRole,
   MembersDto,
   WorkspaceDto,
-  WorkspaceRole,
 } from '@nova/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { WORKSPACES } from '@/features/workspaces/use-workspaces';
@@ -60,7 +60,7 @@ export const useSetInviteLink = (workspaceId: string) =>
 export const useChangeRole = (workspaceId: string) =>
   useMembersMutation(
     workspaceId,
-    ({ memberId, role }: { memberId: string; role: WorkspaceRole }, path) =>
+    ({ memberId, role }: { memberId: string; role: MemberRole }, path) =>
       api<null>('PATCH', `${path}/members/${memberId}`, { role }),
   );
 

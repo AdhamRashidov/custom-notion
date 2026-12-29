@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { useMe } from '@/features/auth/use-auth';
+import { isForbidden } from '@/lib/api-client';
 import {
   adoptServerVersion,
   backupSessions,
@@ -56,6 +57,7 @@ export function useAutosave(session: ContentSession, read: () => ContentBlock[])
   });
 
   const showError = (error: Error) => {
+    if (isForbidden(error)) return void toast.error(error.message, { id: toastId });
     const conflict = isConflict(error);
     toast.error(error.message, {
       id: toastId,

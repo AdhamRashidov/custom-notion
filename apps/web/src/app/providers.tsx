@@ -1,15 +1,34 @@
 'use client';
 
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  focusManager,
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { ThemeProvider } from 'next-themes';
 import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 import { OfflineBanner } from '@/components/offline-banner';
 import { Toaster } from '@/components/ui/sonner';
-import { ApiError } from '@/lib/api-client';
+import { ApiError, isForbidden } from '@/lib/api-client';
+import { ACCESS_KEYS } from '@/lib/access-keys';
 import { reloadAt } from '@/lib/reload-at';
 import { withNext } from '@/lib/routes';
+
+/** Sukutda faqat tab almashishi seziladi; yonma-yon turgan oynaga bosib o'tish ham hisobga olinadi. */
+focusManager.setEventListener((onFocus) => {
+  if (typeof window === 'undefined') return;
+  const refresh = () => onFocus();
+  window.addEventListener('visibilitychange', refresh);
+  window.addEventListener('focus', refresh);
+  return () => {
+    window.removeEventListener('visibilitychange', refresh);
+    window.removeEventListener('focus', refresh);
+  };
+});
 
 /** Sessiya tugagan bo'lsa login sahifasiga o'tkazadi; kirgach shu sahifaga qaytiladi. */
 function handleExpired(error: Error): boolean {
@@ -20,11 +39,16 @@ function handleExpired(error: Error): boolean {
 }
 
 function createClient() {
-  return new QueryClient({
+  const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({ onError: (error) => void handleExpired(error) }),
     mutationCache: new MutationCache({
       onError: (error, _vars, _ctx, mutation) => {
-        if (!handleExpired(error) && !mutation.meta?.inlineError) toast.error(error.message);
+        if (handleExpired(error)) return;
+        if (!mutation.meta?.inlineError) toast.error(error.message);
+        // Huquq boshqa joyda o'zgargan, ekrandagisi eskirgan
+        if (isForbidden(error)) {
+          for (const queryKey of ACCESS_KEYS) void client.invalidateQueries({ queryKey });
+        }
       },
     }),
     defaultOptions: {
@@ -36,6 +60,7 @@ function createClient() {
       },
     },
   });
+  return client;
 }
 
 export function Providers({ children }: { children: ReactNode }) {

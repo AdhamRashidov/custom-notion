@@ -1,5 +1,4 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { allows } from '@nova/shared';
 import { RuleViolationError } from '../../../shared/domain/domain-error.js';
 import { MemberService } from '../../workspace/application/member.service.js';
 import { AccessTree, rootAccess, type Viewer } from '../domain/access.js';
@@ -17,10 +16,10 @@ export class AccessKeeperService implements OnModuleInit {
     @Inject(MemberService) private readonly members: MemberService,
   ) {}
 
-  /** Ketgan odamning huquqlari olinadi, boshqaruvchisiz qolgan sahifalar egasiga o'tadi. */
+  /** Ketgan odamning huquqlari olinadi, mehmonga o'tganniki qoladi. Boshqaruvsiz sahifalar egasiga o'tadi. */
   onModuleInit(): void {
-    this.members.onDeparture(async ({ workspaceId, email, heir }) => {
-      await this.grants.removeEverywhere(workspaceId, email);
+    this.members.onDeparture(async ({ workspaceId, email, heir, staysAsGuest }) => {
+      if (!staysAsGuest) await this.grants.removeEverywhere(workspaceId, email);
       await this.ensureManaged(workspaceId, { email: heir, isMember: true });
     });
   }
@@ -41,6 +40,7 @@ export class AccessKeeperService implements OnModuleInit {
   /**
    * `detach` ning teskarisi: otasi baribir beradigan huquqlar sahifaning o'zidan olib tashlanadi. Aks
    * holda otadan olib tashlangan odam yoki yopilgan havola shu sahifada bildirmay qolib ketardi.
+   * Boshqacha daraja esa ataylab berilgan: u o'chsa, ko'chirish odamning huquqini oshirib yuborardi.
    */
   async absorb(id: string): Promise<void> {
     const { page, path, parent } = await this.access.locate(id);
@@ -49,7 +49,7 @@ export class AccessKeeperService implements OnModuleInit {
     const memberEmails = await this.members.memberEmails(page.snapshot.workspaceId);
     for (const { email, level, isOwn } of path.grants) {
       const above = parent.resolve({ email, isMember: memberEmails.has(email) });
-      if (isOwn && above && allows(above.level, level)) await this.grants.remove(id, email);
+      if (isOwn && above?.level === level) await this.grants.remove(id, email);
     }
     await this.pages.setAccess(id, {
       workspaceAccess: workspaceAccess === parent.workspaceAccess ? null : workspaceAccess,

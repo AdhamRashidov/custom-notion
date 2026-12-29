@@ -1,9 +1,9 @@
 'use client';
 
 import type { PageDto, SharedPersonDto } from '@nova/shared';
-import { GuestBadge } from '@/components/guest-badge';
 import { Initial } from '@/components/initial';
 import { useMe } from '@/features/auth/use-auth';
+import { RoleBadge } from '@/features/members/role-badge';
 import { AccessMenu } from './access-menu';
 import { levelLabel } from './levels';
 import { usePersonAccess } from './use-sharing';
@@ -28,7 +28,7 @@ export function PeopleList({ page, people, canManage }: Props) {
               <span className="flex items-center gap-1.5">
                 <span className="truncate">{name || email}</span>
                 {isMe(email) && <span className="text-muted-foreground">(you)</span>}
-                {role === 'guest' && <GuestBadge />}
+                {role !== 'pending' && <RoleBadge role={role} />}
               </span>
               <span className="text-muted-foreground block truncate text-xs">{details}</span>
             </span>

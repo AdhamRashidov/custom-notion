@@ -4,6 +4,7 @@ import type { PageDto, PageSection } from '@nova/shared';
 import { Building2, ChevronDown, Eye, Globe, Lock, type LucideIcon, Users } from 'lucide-react';
 import { useState } from 'react';
 import { levelOf } from '@/features/sharing/levels';
+import { useWorkspaceRole } from '@/features/workspaces/use-workspaces';
 import { cn } from '@/lib/utils';
 import { MovePageDialog } from './move-page-dialog';
 import { useCanMove } from './use-can-move';
@@ -64,9 +65,12 @@ function PagePlace({ page }: { page: PageDto }) {
   );
 }
 
-/** To'liq huquqda ko'rinmaydi: cheklov yo'q. */
+/** Odamning shu sahifadagi huquqi. O'z workspace'i va shaxsiy sahifasida to'liq huquq o'z-o'zidan ayon. */
 export function AccessLevelPill({ page }: { page: PageDto }) {
-  if (page.access === 'full') return null;
+  // To'liq huquqli odam doim kirgan bo'ladi: rolni faqat undan so'raymiz
+  const hasFullAccess = page.access === 'full';
+  const role = useWorkspaceRole(page.workspaceId, hasFullAccess);
+  if (hasFullAccess && (!role || role === 'owner' || page.section === 'private')) return null;
   const { label, description } = levelOf(page.access);
   return (
     <span className={cn(pill, 'bg-muted text-muted-foreground')} title={description}>

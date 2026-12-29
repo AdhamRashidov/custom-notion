@@ -14,6 +14,13 @@ export function assertCanLoseOwner(members: MemberDto[], userId: string): void {
   }
 }
 
+/** Ketayotgan odamning ishi qaysi egasiga o'tadi. Avval `assertCanLoseOwner` tekshirilgan bo'ladi. */
+export function handover(members: MemberDto[], leavingId: string): { email: string; heir: string } {
+  const leaving = members.find((m) => m.id === leavingId)!;
+  const heir = members.find((m) => m.role === 'owner' && m.id !== leavingId)!;
+  return { email: leaving.email.toLowerCase(), heir: heir.email.toLowerCase() };
+}
+
 /** Havoladagi belgi; bazaga faqat shu ko'rinishdagisi yuboriladi. */
 export const isInviteToken = (token: string) => /^[\w-]{32}$/.test(token);
 

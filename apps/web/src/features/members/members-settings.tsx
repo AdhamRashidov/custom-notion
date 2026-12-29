@@ -1,6 +1,8 @@
 'use client';
 
-import type { MemberDto, MemberRole, WorkspaceDto, WorkspaceRole } from '@nova/shared';
+import type { MemberDto, MemberRole, WorkspaceDto } from '@nova/shared';
+import { useState } from 'react';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ErrorState } from '@/components/error-state';
 import { Initial } from '@/components/initial';
 import { SelectField } from '@/components/select-field';
@@ -11,7 +13,7 @@ import { SettingsSection } from '@/features/settings/settings-section';
 import { InviteForm } from './invite-form';
 import { InviteLink } from './invite-link';
 import { RemoveMember } from './remove-member';
-import { roleLabel, ROLES } from './roles';
+import { MEMBER_ROLES, roleLabel } from './roles';
 import { useCancelInvite, useChangeRole, useMembers } from './use-members';
 
 export function MembersSettings({ workspace }: { workspace: WorkspaceDto }) {
@@ -39,6 +41,10 @@ export function MembersSettings({ workspace }: { workspace: WorkspaceDto }) {
       {isOwner && (
         <>
           <SettingsSection title="Invite members">
+            <p className="text-muted-foreground">
+              Members can open every page in Workspace. To share only one page, use Share on that
+              page instead.
+            </p>
             <InviteForm workspaceId={workspace.id} />
           </SettingsSection>
           <SettingsSection title="Invite link">
@@ -92,7 +98,8 @@ function MemberRow({ member, workspace, hasInviteLink }: MemberRowProps) {
   const isMe = member.id === me?.id;
   const { role } = member;
   const name = member.name || member.email;
-  const setRole = (next: WorkspaceRole) => changeRole.mutate({ memberId: member.id, role: next });
+  const [demoting, setDemoting] = useState(false);
+  const setRole = (next: MemberRole) => changeRole.mutate({ memberId: member.id, role: next });
 
   return (
     <li className="flex min-h-13 flex-wrap items-center gap-2.5 py-1.5">
@@ -104,26 +111,27 @@ function MemberRow({ member, workspace, hasInviteLink }: MemberRowProps) {
         </span>
         <span className="text-muted-foreground block truncate text-xs">{member.email}</span>
       </span>
-      {isOwner && role !== 'guest' && (
+      {isOwner && (
         <SelectField
           label={`Role of ${name}`}
           // Javob kelguncha tanlangan rol ko'rinadi, eskisiga qaytib ketmaydi
           value={changeRole.isPending ? changeRole.variables.role : role}
-          options={ROLES}
+          options={MEMBER_ROLES}
           disabled={changeRole.isPending}
-          onValueChange={setRole}
+          onValueChange={(next) => (next === 'guest' ? setDemoting(true) : setRole(next))}
         />
       )}
-      {isOwner && role === 'guest' && (
-        <Button
-          variant="outline"
-          aria-label={`Make ${name} a member`}
-          disabled={changeRole.isPending}
-          onClick={() => setRole('member')}
-        >
-          Make member
-        </Button>
-      )}
+      <ConfirmDialog
+        open={demoting}
+        onOpenChange={setDemoting}
+        title={`Make ${name} a guest?`}
+        description="They’ll see only the pages shared with them by name. Pages that only they manage will also open to a workspace owner."
+        confirmLabel="Make guest"
+        onConfirm={() => {
+          setDemoting(false);
+          setRole('guest');
+        }}
+      />
       {!isOwner && <RoleName role={role} />}
       {(isOwner || isMe) && (
         <RemoveMember

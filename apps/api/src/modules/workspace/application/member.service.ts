@@ -8,21 +8,26 @@ import type {
   MembersDto,
   UserDto,
   WorkspaceDto,
-  WorkspaceRole,
 } from '@nova/shared';
 import { RateLimiter } from '../../../shared/application/rate-limiter.js';
 import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
 import { WebUrl } from '../../../shared/application/web-url.js';
 import { ForbiddenError, NotFoundError } from '../../../shared/domain/domain-error.js';
 import { type LinkedWorkspace, MemberRepository } from '../domain/member.repository.js';
-import { assertCanLoseOwner, inviteLimit, isInviteToken } from '../domain/members.js';
+import { assertCanLoseOwner, handover, inviteLimit, isInviteToken } from '../domain/members.js';
 import { canManageWorkspace, type Participant } from '../domain/workspace.js';
 import { displayName, InvitationMailer } from './invitation-mailer.js';
 import { inviteEmail } from './invite-email.js';
 import { WorkspaceService } from './workspace.service.js';
 
-/** Odam workspace'dan ketdi yoki taklifi bekor bo'ldi. `heir`: uning ishini oladigan egasi. */
-export type Departure = { workspaceId: string; email: string; heir: string };
+/** Odam a'zolar safidan chiqdi yoki taklifi bekor bo'ldi. `heir`: uning ishini oladigan egasi. */
+export type Departure = {
+  workspaceId: string;
+  email: string;
+  heir: string;
+  /** Workspace yopiladi, alohida ulashilgan sahifalari esa qoladi */
+  staysAsGuest?: boolean;
+};
 type DepartureHandler = (departure: Departure) => Promise<void>;
 
 export type DirectoryEntry = { name: string | null; role: MemberRole | 'pending' };
@@ -87,13 +92,16 @@ export class MemberService {
     });
   }
 
-  changeRole(workspaceId: string, memberId: string, role: WorkspaceRole, userId: string) {
+  changeRole(workspaceId: string, memberId: string, role: MemberRole, userId: string) {
     return this.uow.run(async () => {
       await this.members.lock(workspaceId);
       await this.requireOwner(workspaceId, userId);
       const members = await this.members.list(workspaceId);
       if (role !== 'owner') assertCanLoseOwner(members, memberId);
       await this.members.setRole(workspaceId, memberId, role);
+      if (role === 'guest') {
+        await this.depart({ workspaceId, ...handover(members, memberId), staysAsGuest: true });
+      }
     });
   }
 
@@ -105,14 +113,8 @@ export class MemberService {
       else await this.requireOwner(workspaceId, userId);
       const members = await this.members.list(workspaceId);
       assertCanLoseOwner(members, memberId);
-      const leaving = members.find((m) => m.id === memberId)!;
-      const heir = members.find((m) => m.role === 'owner' && m.id !== memberId)!;
       await this.members.remove(workspaceId, memberId);
-      await this.depart({
-        workspaceId,
-        email: leaving.email.toLowerCase(),
-        heir: heir.email.toLowerCase(),
-      });
+      await this.depart({ workspaceId, ...handover(members, memberId) });
     });
   }
 

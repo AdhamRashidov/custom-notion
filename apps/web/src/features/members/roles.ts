@@ -5,5 +5,6 @@ export const ROLES: [role: WorkspaceRole, label: string][] = [
   ['member', 'Member'],
 ];
 
-export const roleLabel = (role: MemberRole): string =>
-  ROLES.find(([id]) => id === role)?.[1] ?? 'Guest';
+export const MEMBER_ROLES: [role: MemberRole, label: string][] = [...ROLES, ['guest', 'Guest']];
+
+export const roleLabel = (role: MemberRole): string => MEMBER_ROLES.find(([id]) => id === role)![1];

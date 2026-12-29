@@ -9,7 +9,7 @@ export abstract class MemberRepository {
   abstract list(workspaceId: string): Promise<MemberDto[]>;
   /** Allaqachon a'zo bo'lsa roli o'zgarmaydi, mehmon esa a'zoga aylanadi. */
   abstract add(workspaceId: string, userId: string, role: WorkspaceRole): Promise<void>;
-  abstract setRole(workspaceId: string, userId: string, role: WorkspaceRole): Promise<void>;
+  abstract setRole(workspaceId: string, userId: string, role: MemberRole): Promise<void>;
   abstract remove(workspaceId: string, userId: string): Promise<void>;
 
   abstract listInvites(workspaceId: string): Promise<InviteDto[]>;

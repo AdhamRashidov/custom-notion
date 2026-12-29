@@ -1,9 +1,4 @@
-import {
-  ACCESS_LEVELS,
-  type AccessLevel,
-  type PageSection,
-  type WorkspaceAccess,
-} from '@nova/shared';
+import type { AccessLevel, PageSection, WorkspaceAccess } from '@nova/shared';
 import type { Page } from './page.js';
 
 export type Grant = { pageId: string; email: string; level: AccessLevel };
@@ -11,9 +6,6 @@ export type Grant = { pageId: string; email: string; level: AccessLevel };
 export type Viewer = { email: string; isMember: boolean } | null;
 export type PageAccess = { level: AccessLevel; section: PageSection };
 export type InheritedGrant = Grant & { isOwn: boolean };
-
-const highest = (levels: (AccessLevel | null)[]): AccessLevel | null =>
-  ACCESS_LEVELS.findLast((level) => levels.includes(level)) ?? null;
 
 /** Ildizda `full` sukutdagi holat: yozib qo'yilsa, keyin yopiq sahifa ichida ham ochiq qolardi. */
 export const rootAccess = (access: WorkspaceAccess) => (access === 'full' ? null : access);
@@ -67,19 +59,21 @@ export class AccessPath {
 
   /** Sahifani boshqara oladigan a'zo bormi. Mehmon hisobga kirmaydi: u workspace'dan tashqari odam. */
   isManagedBy(memberEmails: Set<string>): boolean {
-    return (
-      this.workspaceAccess === 'full' ||
-      this.grants.some(({ email, level }) => level === 'full' && memberEmails.has(email))
+    return [...memberEmails].some(
+      (email) => this.resolve({ email, isMember: true })?.level === 'full',
     );
   }
 
-  /** Workspace ichidagi huquq. Havola orqali ochiqlik (`webSource`) bunga kirmaydi. */
+  /**
+   * Workspace ichidagi huquq. Odamning o'ziga berilgani hammanikidan ustun, past bo'lsa ham: a'zoga
+   * "Can view" berilsa u faqat o'qiydi. Havola orqali ochiqlik (`webSource`) bunga kirmaydi.
+   */
   resolve(viewer: Viewer): PageAccess | null {
     if (!viewer) return null;
     const { workspaceAccess } = this;
     const own = this.nearestLevel(viewer.email);
     const asMember = viewer.isMember && workspaceAccess !== 'none' ? workspaceAccess : null;
-    const level = highest([own, asMember]);
+    const level = own ?? asMember;
     if (!level) return null;
     if (asMember) return { level, section: 'workspace' };
     const isAlone = viewer.isMember && !this.hasOthers(viewer.email);

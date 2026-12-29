@@ -4,7 +4,6 @@ import type { AccountDto, WorkspaceDto } from '@nova/shared';
 import { Check, ChevronDown, LogOut, Mail, Plus, Settings, UserRoundPlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { GuestBadge } from '@/components/guest-badge';
 import { Initial } from '@/components/initial';
 import {
   DropdownMenu,
@@ -16,6 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAccounts, useLogout, useMe, useSwitchAccount } from '@/features/auth/use-auth';
 import { countMembers } from '@/features/members/count-members';
+import { RoleBadge } from '@/features/members/role-badge';
 import { roleLabel } from '@/features/members/roles';
 import { SettingsDialog, type SettingsTab } from '@/features/settings/settings-dialog';
 import { CreateWorkspaceDialog } from '@/features/workspaces/create-workspace-dialog';
@@ -51,7 +51,7 @@ export function WorkspaceMenu({ workspaceId }: { workspaceId: string }) {
         >
           <Initial name={current?.name ?? ' '} />
           <span className="truncate">{current?.name}</span>
-          {current?.role === 'guest' && <GuestBadge />}
+          {current && <RoleBadge role={current.role} />}
           <ChevronDown className="text-muted-foreground size-3.5 shrink-0" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-[300px]">
@@ -132,7 +132,7 @@ function WorkspaceItem({ workspace: { name, role }, isCurrent, onSelect }: Works
     <DropdownMenuItem onSelect={onSelect}>
       <Initial name={name} />
       <span className="truncate">{name}</span>
-      {role === 'guest' && <GuestBadge />}
+      <RoleBadge role={role} />
       {isCurrent && <Check aria-label="Current workspace" className="ml-auto" />}
     </DropdownMenuItem>
   );

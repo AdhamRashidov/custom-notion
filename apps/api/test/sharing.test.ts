@@ -268,6 +268,61 @@ describe('mehmon a`zoligi', () => {
   });
 });
 
+describe("a'zoning alohida huquqi", () => {
+  it("a'zoga 'view' berilsa u faqat o'qiydi, boshqa sahifalar ochiq qoladi", async () => {
+    const { owner, member, share, person } = await setup();
+    const page = await owner.createPage('P');
+    const child = await owner.createPage('C', page.id);
+    const other = await owner.createPage('Boshqa');
+    const levels = async () =>
+      Promise.all(
+        [page, child, other].map(
+          async ({ id }) => (await member.call<PageDto>('get', `/pages/${id}`)).access,
+        ),
+      );
+    await share(page.id, [member.email], 'view');
+    expect(await levels()).toEqual(['view', 'view', 'full']);
+    await member.call('patch', `/pages/${page.id}`, { title: 'X' }, 403);
+    const body = { blocks: [], version: 0 };
+    await member.call('put', `/pages/${child.id}/content`, body, 403);
+    await member.call('post', `/pages/${page.id}/trash`, undefined, 403);
+    await person(page.id, member.email, 'full', member, 403);
+    // Ko'chirish cheklovni bekor qilmaydi
+    const move = { parentId: other.id, afterId: null };
+    await owner.call('post', `/pages/${page.id}/move`, move);
+    expect(await levels()).toEqual(['view', 'view', 'full']);
+    await person(page.id, member.email, null);
+    expect(await levels()).toEqual(['full', 'full', 'full']);
+  });
+
+  it("a'zo mehmonga o'tsa faqat ulashilgan sahifalari qoladi, shaxsiysi egasiz qolmaydi", async () => {
+    const { owner, member, base, ids, share, people } = await setup();
+    const shared = await owner.createPage('Ulashilgan');
+    const other = await owner.createPage('Boshqa');
+    const mine = await member.call<PageDto>('post', `${base}/pages`, { isPrivate: true });
+    await share(shared.id, [member.email], 'view');
+    const idOf = async (email: string) => (await people()).find((m) => m.email === email)!.id;
+    const path = `${base}/members/${await idOf(member.email)}`;
+    await member.call('patch', path, { role: 'guest' }, 403);
+    await owner.call('patch', path, { role: 'guest' });
+    expect((await ids(member)).sort()).toEqual([shared.id, mine.id].sort());
+    await member.call('get', `/pages/${other.id}`, undefined, 404);
+    await member.call('get', `${base}/members`, undefined, 403);
+    expect(await ids(owner)).toContain(mine.id);
+    await owner.call('patch', path, { role: 'member' });
+    expect(await ids(member)).toHaveLength(3);
+    const ownPath = `${base}/members/${await idOf(owner.email)}`;
+    await owner.call('patch', ownPath, { role: 'guest' }, 400); // oxirgi egasi
+  });
+
+  it("yagona boshqaruvchi o'zini pasaytira olmaydi", async () => {
+    const solo = await signUp(t);
+    const page = await solo.createPage('P');
+    const body = { emails: [solo.email], level: 'view' };
+    await solo.call('post', `/pages/${page.id}/share`, body, 400);
+  });
+});
+
 describe('havola orqali ochiq sahifa', () => {
   it("kirmagan odam o'qiydi, ro'yxatda va o'zgartirishda esa yo'q", async () => {
     const { owner, guest, base, configure } = await setup();

@@ -51,9 +51,17 @@ describe('sahifa huquqi', () => {
     expect(pathOf([[null], [null], [null]], lowered).resolve(guest)?.level).toBe('view');
   });
 
-  it('workspace huquqi va alohida huquqdan kattasi amal qiladi', () => {
+  it("odamning o'ziga berilgan huquq workspace'nikidan ustun, past bo'lsa ham", () => {
     expect(pathOf([['view']], [grant('0', 'm', 'edit')]).resolve(member)?.level).toBe('edit');
-    expect(pathOf([['edit']], [grant('0', 'm', 'view')]).resolve(member)?.level).toBe('edit');
+    const lowered = pathOf([['full'], [null]], [grant('0', 'm', 'view')]);
+    expect(lowered.resolve(member)).toEqual({ level: 'view', section: 'workspace' });
+    expect(lowered.resolve({ email: 'boshqa', isMember: true })?.level).toBe('full');
+  });
+
+  it("hamma a'zosi pasaytirilgan sahifa boshqaruvsiz hisoblanadi", () => {
+    const path = pathOf([['full']], [grant('0', 'm', 'view'), grant('0', 'g', 'full')]);
+    expect(path.isManagedBy(new Set(['m']))).toBe(false);
+    expect(path.isManagedBy(new Set(['m', 'boshqa']))).toBe(true);
   });
 
   it('yopiq sahifada yuqoridagi huquqlar, havola ham, uziladi', () => {

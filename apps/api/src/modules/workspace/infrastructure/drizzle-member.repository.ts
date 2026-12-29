@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { InviteDto, MemberDto, WorkspaceRole } from '@nova/shared';
+import type { InviteDto, MemberDto, MemberRole, WorkspaceRole } from '@nova/shared';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { Database } from '../../../shared/infrastructure/database/database.js';
 import {
@@ -52,7 +52,7 @@ export class DrizzleMemberRepository extends MemberRepository {
       });
   }
 
-  async setRole(workspaceId: string, userId: string, role: WorkspaceRole): Promise<void> {
+  async setRole(workspaceId: string, userId: string, role: MemberRole): Promise<void> {
     await this.db.client
       .update(workspaceMembers)
       .set({ role })

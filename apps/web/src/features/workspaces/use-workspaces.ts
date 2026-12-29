@@ -9,6 +9,7 @@ export function useWorkspaces(enabled = true) {
     queryKey: WORKSPACES,
     queryFn: () => api<WorkspaceDto[]>('GET', '/workspaces'),
     enabled,
+    refetchOnWindowFocus: 'always', // rolni ham
   });
 }
 
