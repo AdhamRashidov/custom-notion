@@ -23,6 +23,7 @@ export class ChangeFeedService implements OnApplicationBootstrap {
   onApplicationBootstrap(): void {
     this.changes.subscribe((event) => {
       if ('workspaceId' in event) void this.deliver(event);
+      if ('notified' in event) this.notify(event.notified);
     });
   }
 
@@ -33,6 +34,13 @@ export class ChangeFeedService implements OnApplicationBootstrap {
 
   unwatch(peer: Peer): void {
     this.watchers.delete(peer);
+  }
+
+  private notify(userId: string): void {
+    for (const peer of this.watchers.keys()) {
+      if (peer.person?.id !== userId) continue;
+      peer.send({ type: 'changed', change: { kind: 'notifications' } });
+    }
   }
 
   private async deliver({ workspaceId, change, emails = [] }: WorkspaceChange): Promise<void> {

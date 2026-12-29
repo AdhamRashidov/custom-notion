@@ -18,6 +18,8 @@ export class Connection implements Peer {
   person: Person | null = null;
   session: SignedInRequest | null = null;
   isReady = false;
+  /** Oxirgi sessiya tekshiruvi; false = hisobdan chiqilgan */
+  sessionCheck = Promise.resolve(true);
   isAlive = true;
   private queue = Promise.resolve();
   private queued = 0;

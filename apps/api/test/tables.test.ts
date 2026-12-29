@@ -4,7 +4,7 @@ import type {
   PageDto,
   PropertyType,
   PropertyValue,
-  TableView,
+  UpdateViewInput,
 } from '@nova/shared';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -46,15 +46,24 @@ async function setup() {
       await user.call('post', `${path}/properties/${propertyId}/options`, body, status);
       return id;
     },
-    view: (changes: Partial<TableView>, status = 200) =>
-      user.call<DatabaseSchemaDto>('patch', `${path}/view`, changes, status),
+    view: (changes: UpdateViewInput, status = 200) =>
+      user.call<DatabaseSchemaDto>(
+        'patch',
+        `${path}/views/${path.split('/').at(-1)}`,
+        changes,
+        status,
+      ),
   };
 }
 
 describe('database', () => {
   it("sahifa database'ga aylanadi, oddiy sahifa esa database emas", async () => {
     const { user, read } = await setup();
-    expect(await read()).toMatchObject({ properties: [], view: { name: 'Table' }, values: {} });
+    expect(await read()).toMatchObject({
+      properties: [],
+      views: [{ name: 'Table', layout: 'table' }],
+      values: {},
+    });
     const plain = await user.createPage('Oddiy');
     await user.call('get', `/databases/${plain.id}`, undefined, 404);
     await user.call('post', `/databases/${plain.id}/rows`, {}, 404);
@@ -183,7 +192,7 @@ describe('database', () => {
     await view({ name: 'Mening', hidden: [id, randomUUID()], filters: [filter], sorts });
     await view({ widths: { title: 300, [id]: 120 } });
     await view({ widths: { [id]: 5 } }, 422);
-    expect((await read()).view).toEqual({
+    expect((await read()).views[0]).toMatchObject({
       name: 'Mening',
       hidden: [id],
       wrapped: [],
@@ -192,12 +201,51 @@ describe('database', () => {
       sorts,
     });
     await user.call('delete', `${path}/properties/${id}`);
-    expect((await read()).view).toMatchObject({
+    expect((await read()).views[0]).toMatchObject({
       hidden: [],
       widths: { title: 300 },
       filters: [],
       sorts: [sorts[0]],
     });
+  });
+
+  it("bir database'da bir nechta ko'rinish: qo'shiladi, nusxalanadi, tartiblanadi, o'chiriladi", async () => {
+    const { user, path, add, read } = await setup();
+    const status = await add('status');
+    const views = `${path}/views`;
+    const [board, copy, calendar] = [randomUUID(), randomUUID(), randomUUID()];
+    await user.call('post', views, { id: board, layout: 'board' });
+    await user.call('post', views, { id: board, layout: 'board' }); // qayta yuborilgan so'rov
+    await user.call('patch', `${views}/${board}`, { name: 'Ishlar', hiddenGroups: ['x'] });
+    await user.call('post', views, { id: copy, layout: 'board', copyOf: board });
+    await user.call('post', views, { id: calendar, layout: 'calendar' });
+    const state = await read();
+    const date = state.properties.find((p) => p.type === 'date')!;
+    expect(state.views.map((v) => [v.name, v.layout, v.groupBy, v.dateBy])).toEqual([
+      ['Table', 'table', null, null],
+      ['Ishlar', 'board', status.id, null],
+      ['Ishlar', 'board', status.id, null],
+      ['Calendar', 'calendar', null, date.id],
+    ]);
+    // Kalendar uchun yaratilgan ustun kartalarda yashirin, jadvalda ko'rinadi
+    expect(state.views.map((v) => v.hidden.includes(date.id))).toEqual([false, true, true, true]);
+
+    // Har ko'rinish o'z odaticha ochadi, almashtirilganda ham
+    expect(state.views.map((v) => v.openIn)).toEqual(['side', 'side', 'side', 'center']);
+    await user.call('patch', `${views}/${copy}`, { layout: 'calendar' });
+    expect((await read()).views[2]).toMatchObject({ layout: 'calendar', openIn: 'center' });
+
+    await user.call('post', `${views}/${calendar}/move`, { afterId: null });
+    await user.call('delete', `${views}/${copy}`);
+    expect((await read()).views.map((v) => v.layout)).toEqual(['calendar', 'table', 'board']);
+    // Boardning ustuni o'chirilsa u boshqasiga o'tadi, bo'lmasa yangisini yaratadi
+    await user.call('delete', `${path}/properties/${status.id}`);
+    const after = await read();
+    const created = after.properties.find((p) => p.type === 'status')!;
+    expect(after.views[2]).toMatchObject({ groupBy: created.id, hiddenGroups: [] });
+    for (const { id } of after.views.slice(1)) await user.call('delete', `${views}/${id}`);
+    await user.call('delete', `${views}/${after.views[0]!.id}`, undefined, 400);
+    await user.call('patch', `${views}/${randomUUID()}`, { name: 'x' }, 404);
   });
 
   it("o'chirilgan variant filtrdan ham chiqadi; kengliklar bir-birini bosmaydi", async () => {
@@ -207,10 +255,13 @@ describe('database', () => {
     const property = `${path}/properties/${id}`;
     await user.call('post', `${property}/options`, { id: optionId, name: 'Bir', color: 'gray' });
     const filter = { id: randomUUID(), propertyId: id, operator: 'is', value: [optionId] };
-    await user.call('patch', `${path}/view`, { filters: [filter], widths: { title: 300 } });
-    await user.call('patch', `${path}/view`, { widths: { [id]: 120 } });
+    await user.call('patch', `${path}/views/${path.split('/').at(-1)}`, {
+      filters: [filter],
+      widths: { title: 300 },
+    });
+    await user.call('patch', `${path}/views/${path.split('/').at(-1)}`, { widths: { [id]: 120 } });
     await user.call('delete', `${property}/options/${optionId}`);
-    expect((await read()).view).toMatchObject({
+    expect((await read()).views[0]).toMatchObject({
       filters: [{ ...filter, value: [] }],
       widths: { title: 300, [id]: 120 },
     });
@@ -224,7 +275,7 @@ describe('database', () => {
     const stranger = await signUp(app);
     await stranger.call('get', path, undefined, 404);
     await stranger.call('post', `${path}/rows`, {}, 404);
-    await stranger.call('patch', `${path}/view`, { name: 'x' }, 404);
+    await stranger.call('patch', `${path}/views/${path.split('/').at(-1)}`, { name: 'x' }, 404);
     await stranger.call('put', `/pages/${rowId}/value`, { propertyId: pid, value: 'x' }, 404);
 
     await user.call('post', `/pages/${page.id}/trash`);
@@ -252,5 +303,80 @@ describe('database', () => {
       write('3'),
     ]);
     expect(typeof (await read()).values[rowId]![property.id]).toBe('number');
+  });
+});
+
+describe('ommaviy amallar', () => {
+  it('bitta qiymat hamma qatorga yoziladi', async () => {
+    const db = await setup();
+    const { id } = await db.add('number');
+    const rows = [await db.row(), await db.row()];
+    const body = { rowIds: rows.map((r) => r.id), propertyId: id, value: 5 };
+    await db.user.call('put', `${db.path}/values`, body);
+    const { values } = await db.read();
+    expect(rows.map((r) => values[r.id]![id])).toEqual([5, 5]);
+  });
+
+  it("bittasi begona bo'lsa hech biri o'zgarmaydi", async () => {
+    const [db, other] = [await setup(), await setup()];
+    const { id } = await db.add('number');
+    const [mine, foreign] = [await db.row({ values: { [id]: 1 } }), await other.row()];
+    const rowIds = [mine.id, foreign.id];
+    await db.user.call('put', `${db.path}/values`, { rowIds, propertyId: id, value: 5 }, 404);
+    expect((await db.read()).values[mine.id]).toEqual({ [id]: 1 });
+    await db.user.call('post', '/pages/trash', { ids: rowIds }, 404);
+    expect((await db.read()).values[mine.id]).toEqual({ [id]: 1 });
+  });
+
+  it("birga o'chiriladi va birga tiklanadi", async () => {
+    const db = await setup();
+    const { id } = await db.add('number');
+    const rows = [await db.row({ values: { [id]: 1 } }), await db.row({ values: { [id]: 2 } })];
+    const ids = rows.map((r) => r.id);
+    await db.user.call('post', '/pages/trash', { ids });
+    expect((await db.read()).values).toEqual({});
+    await db.user.call('post', '/pages/restore', { ids });
+    expect(Object.keys((await db.read()).values).sort()).toEqual(ids.sort());
+  });
+
+  it("tahrir va o'chirish to'qnashsa ham, kimdir oldinroq o'chirgan bo'lsa ham bajariladi", async () => {
+    const db = await setup();
+    const { id } = await db.add('number');
+    const rows = await Promise.all(Array.from({ length: 12 }, () => db.row()));
+    const ids = rows.map((r) => r.id);
+    const body = { rowIds: ids, propertyId: id, value: 7 };
+    await Promise.all([
+      db.user.call('put', `${db.path}/values`, body, 200),
+      db.user.call('post', '/pages/trash', { ids: ids.toReversed() }, 200),
+    ]);
+    await db.user.call('post', `/pages/${ids[0]}/restore`);
+    await db.user.call('put', `${db.path}/values`, { ...body, value: 8 }, 200);
+    expect((await db.read()).values).toEqual({ [ids[0]!]: { [id]: 8 } });
+    await db.user.call('post', '/pages/restore', { ids });
+    await db.user.call('post', '/pages/trash', { ids: ids.slice(0, 2) });
+    await db.user.call('post', '/pages/trash', { ids });
+  });
+
+  it('filtrdagi begona odamning ismi chiqmaydi', async () => {
+    const [db, stranger] = [await setup(), await setup()];
+    const { id } = await db.add('person');
+    const filters = [
+      {
+        id: randomUUID(),
+        propertyId: id,
+        operator: 'contains',
+        value: [stranger.user.id, db.user.id],
+      },
+    ];
+    const [view] = (await db.read()).views;
+    await db.user.call('patch', `${db.path}/views/${view!.id}`, { filters });
+    expect(Object.keys((await db.read()).people)).toEqual([db.user.id]);
+  });
+
+  it("yangi Board kontentni o'raydi", async () => {
+    const db = await setup();
+    const id = randomUUID();
+    await db.user.call('post', `${db.path}/views`, { id, layout: 'board' });
+    expect((await db.read()).views.at(-1)?.wrapped).toEqual(['title']);
   });
 });

@@ -3,20 +3,21 @@ import {
   type AccessLevel,
   allows,
   type CreatePageCommand,
+  isFileId,
   type MovePageInput,
   type PageDto,
   type UpdatePageInput,
 } from '@nova/shared';
 import { Changes } from '../../../shared/application/changes.js';
 import { UnitOfWork } from '../../../shared/application/unit-of-work.js';
-import { NotFoundError, RuleViolationError } from '../../../shared/domain/domain-error.js';
-import { WorkspaceService } from '../../workspace/application/workspace.service.js';
+import { RuleViolationError } from '../../../shared/domain/domain-error.js';
 import { grantAll, GrantRepository } from '../domain/grant.repository.js';
-import { type Sibling, type Slot, slotAfter, slotAtEnd } from '../domain/ordering.js';
+import { slotAfter, slotAtEnd } from '../domain/ordering.js';
 import { Page, pageInTrashError } from '../domain/page.js';
 import { PageRepository } from '../domain/page.repository.js';
 import { AccessKeeperService } from './access-keeper.service.js';
 import { type OpenedPage, PageAccessService } from './page-access.service.js';
+import { PagePlacementService } from './page-placement.service.js';
 
 @Injectable()
 export class PageService {
@@ -25,7 +26,7 @@ export class PageService {
     @Inject(GrantRepository) private readonly grants: GrantRepository,
     @Inject(PageAccessService) private readonly access: PageAccessService,
     @Inject(AccessKeeperService) private readonly keeper: AccessKeeperService,
-    @Inject(WorkspaceService) private readonly workspaces: WorkspaceService,
+    @Inject(PagePlacementService) private readonly placement: PagePlacementService,
     @Inject(Changes) private readonly changes: Changes,
     @Inject(UnitOfWork) private readonly uow: UnitOfWork,
   ) {}
@@ -57,21 +58,20 @@ export class PageService {
   }
 
   /** Jadvalning shu odamga ochiq qatorlari. */
-  async visibleChildIds(id: string, userId: string | null): Promise<Set<string>> {
-    const pages = await this.access.subtree(id, userId);
-    return new Set(pages.filter((page) => page.parentId === id).map((page) => page.id));
+  async visibleChildren(id: string, userId: string | null): Promise<PageDto[]> {
+    return (await this.access.subtree(id, userId)).filter((page) => page.parentId === id);
   }
 
   async create(workspaceId: string, input: CreatePageCommand, userId: string): Promise<PageDto> {
     const { email } = await this.access.requireViewer(workspaceId, userId);
     return this.uow.run(async () => {
       await this.pages.lockTree(workspaceId);
-      await this.assertTarget(input.parentId, workspaceId, userId);
+      await this.placement.assertTarget(input.parentId, workspaceId, userId);
       const page = Page.create({
         ...input,
         isPrivate: input.isPrivate && input.parentId === null,
         workspaceId,
-        position: await this.takeSlot(workspaceId, input.parentId, slotAtEnd),
+        position: await this.placement.takeSlot(workspaceId, input.parentId, slotAtEnd),
         createdBy: userId,
       });
       const { id, workspaceAccess } = page.snapshot;
@@ -88,12 +88,13 @@ export class PageService {
     // Database'ning nomi ham, database'ga aylantirish ham uning tuzilishi
     const isStructure = input.kind !== undefined || page.snapshot.kind === 'database';
     if (isStructure) await this.access.open(id, userId, 'edit');
-    return this.write(dto, input);
+    await this.assertOwnImages(id, [input.icon, input.cover]);
+    return this.write(dto, input, userId);
   }
 
   /** Sahifaga tegishli boshqa ma'lumot o'zgaryapti: huquqni tekshiradi, tahrirlangan vaqtni yangilaydi. */
   async touch(id: string, userId: string, needed: AccessLevel): Promise<PageDto> {
-    return this.write((await this.access.open(id, userId, needed)).dto, {});
+    return this.write((await this.access.open(id, userId, needed)).dto, {}, userId);
   }
 
   move(id: string, { parentId, afterId }: MovePageInput, userId: string): Promise<PageDto> {
@@ -106,12 +107,12 @@ export class PageService {
       const isLeaving = parentId !== currentParentId;
       // Boshqa joyda huquqlar ham boshqa: ko'chirish Share bilan teng amal
       if (isLeaving) await this.access.open(id, userId, 'full');
-      await this.assertTarget(parentId, workspaceId, userId);
+      await this.placement.assertTarget(parentId, workspaceId, userId);
       if (parentId && (await this.pages.isInSubtree(id, parentId))) {
         throw new RuleViolationError('A page cannot be moved inside itself');
       }
       if (isLeaving && !parentId) await this.keeper.detach(id);
-      const position = await this.takeSlot(workspaceId, parentId, (siblings) =>
+      const position = await this.placement.takeSlot(workspaceId, parentId, (siblings) =>
         slotAfter(
           siblings.filter((s) => s.id !== id),
           afterId,
@@ -144,6 +145,36 @@ export class PageService {
       const { parentId, workspaceId } = page.snapshot;
       const parent = parentId ? await this.pages.find(parentId) : null;
       if (parent?.isTrashed) await this.placeAtRoot(id, workspaceId);
+    });
+  }
+
+  /** Hammasi yoki hech biri; boshqa odam o'chirib ulgurgani xato emas. */
+  trashAll(ids: string[], userId: string): Promise<void> {
+    return this.forEach(ids, userId, async (page) => {
+      if (!page.trashedAt) await this.trash(page.id, userId);
+    });
+  }
+
+  restoreAll(ids: string[], userId: string): Promise<void> {
+    return this.forEach(ids, userId, async (page) => {
+      if (page.trashedAt) await this.restore(page.id, userId);
+    });
+  }
+
+  /**
+   * Har sahifaning daraxt qulflangandan keyingi holati ustida. Tartib doim bir xil: bir xil sahifalar
+   * ustidagi ikki ommaviy amal bir-birini kutib qolmaydi.
+   */
+  private async forEach(
+    ids: string[],
+    userId: string,
+    work: (page: PageDto) => Promise<void>,
+  ): Promise<void> {
+    await this.uow.run(async () => {
+      for (const id of ids.toSorted()) {
+        await this.pages.lockTree((await this.get(id, userId)).workspaceId);
+        await work(await this.get(id, userId));
+      }
     });
   }
 
@@ -197,42 +228,26 @@ export class PageService {
     });
   }
 
-  /** Ro'yxatdan joy ajratadi va kerak bo'lsa qo'shnilarni qayta raqamlaydi. Faqat `lockTree` ostida. */
-  private async takeSlot(
-    workspaceId: string,
-    parentId: string | null,
-    findSlot: (siblings: Sibling[]) => Slot,
-  ): Promise<string> {
-    const slot = findSlot(await this.pages.siblings(workspaceId, parentId));
-    if (slot.renumbered.length > 0) await this.pages.renumber(slot.renumbered);
-    return slot.position;
-  }
-
   private async placeAtRoot(id: string, workspaceId: string): Promise<void> {
     await this.keeper.detach(id);
-    await this.pages.place(id, null, await this.takeSlot(workspaceId, null, slotAtEnd));
+    await this.pages.place(id, null, await this.placement.takeSlot(workspaceId, null, slotAtEnd));
   }
 
-  private async write(dto: PageDto, changes: UpdatePageInput): Promise<PageDto> {
-    const page = await this.pages.edit(dto.id, changes);
+  private async write(dto: PageDto, changes: UpdatePageInput, updatedBy: string): Promise<PageDto> {
+    const page = await this.pages.edit(dto.id, changes, updatedBy);
     if (!page) throw pageInTrashError();
-    const { workspaceId, kind, title, icon, updatedAt } = page.snapshot;
+    const { workspaceId, kind, title, icon, cover, coverPosition, updatedAt } = page.snapshot;
     this.changes.publish({ workspaceId, change: { kind: 'pages' } });
-    return { ...dto, kind, title, icon, updatedAt: updatedAt.toISOString() };
+    const look = { kind, title, icon, cover, coverPosition };
+    return { ...dto, ...look, updatedBy, updatedAt: updatedAt.toISOString() };
   }
 
-  /** Yangi joy: ildizga faqat a'zo qo'yadi, sahifa ichiga esa uni to'ldira oladigan odam. */
-  private async assertTarget(
-    parentId: string | null,
-    workspaceId: string,
-    userId: string,
-  ): Promise<void> {
-    if (!parentId) {
-      await this.workspaces.requireMember(workspaceId, userId);
-      return;
+  /** Ikonka va muqova faqat shu sahifaning rasmi bo'ladi: boshqasini uning ko'ruvchilari ocholmasdi. */
+  private async assertOwnImages(id: string, values: (string | null | undefined)[]): Promise<void> {
+    for (const value of values) {
+      if (value && isFileId(value) && !(await this.pages.hasImage(id, value))) {
+        throw new RuleViolationError('Choose an image uploaded to this page');
+      }
     }
-    const { page } = await this.access.open(parentId, userId, 'content');
-    if (page.snapshot.workspaceId !== workspaceId) throw new NotFoundError('Page not found');
-    page.assertActive();
   }
 }

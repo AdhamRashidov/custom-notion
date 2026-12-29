@@ -1,6 +1,13 @@
 'use client';
 
-import { convertValues, type Property, type PropertyType, type Sort, TITLE_ID } from '@nova/shared';
+import {
+  convertValues,
+  hasOptions,
+  type Property,
+  type PropertyType,
+  type Sort,
+  TITLE_ID,
+} from '@nova/shared';
 import {
   ArrowDown,
   ArrowLeft,
@@ -11,11 +18,14 @@ import {
   Pencil,
   Plus,
   Repeat2,
+  Sigma,
+  SlidersHorizontal,
   Trash2,
   WrapText,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,8 +37,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAfterClose } from '@/hooks/use-after-close';
+import { CalculationItems } from './calculation-items';
 import { useDatabaseContext } from './database-context';
 import { newFilter } from './operators';
+import { PropertyEditor } from './property-editor';
 import { PropertyTypeItems } from './property-type-menu';
 
 type Props = {
@@ -42,6 +54,7 @@ type Props = {
 export function PropertyMenu({ property, onRename, onFilterAdded, children }: Props) {
   const { properties, view, rows, actions } = useDatabaseContext();
   const [confirming, setConfirming] = useState<{ type: PropertyType; lost: number } | 'delete'>();
+  const [editing, setEditing] = useState(false);
   const { afterClose, onCloseAutoFocus } = useAfterClose();
   const { id } = property;
   const isTitle = id === TITLE_ID;
@@ -74,6 +87,11 @@ export function PropertyMenu({ property, onRename, onFilterAdded, children }: Pr
               <DropdownMenuItem onSelect={() => afterClose(onRename)}>
                 <Pencil /> Rename
               </DropdownMenuItem>
+              {hasOptions(property.type) && (
+                <DropdownMenuItem onSelect={() => afterClose(() => setEditing(true))}>
+                  <SlidersHorizontal /> Edit property
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
                   <Repeat2 /> Change type
@@ -94,6 +112,14 @@ export function PropertyMenu({ property, onRename, onFilterAdded, children }: Pr
           <DropdownMenuItem onSelect={() => sort('descending')}>
             <ArrowDown /> Sort descending
           </DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <Sigma /> Calculate
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <CalculationItems property={property} />
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onSelect={() =>
@@ -140,6 +166,14 @@ export function PropertyMenu({ property, onRename, onFilterAdded, children }: Pr
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {editing && (
+        <Dialog open onOpenChange={setEditing}>
+          <DialogContent aria-describedby={undefined} className="gap-0 p-2 sm:max-w-80">
+            <DialogTitle className="px-2 pt-1">Edit property</DialogTitle>
+            <PropertyEditor property={property} />
+          </DialogContent>
+        </Dialog>
+      )}
       {confirming === 'delete' && (
         <ConfirmDialog
           open

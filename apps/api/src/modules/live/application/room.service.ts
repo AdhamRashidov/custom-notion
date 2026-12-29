@@ -33,8 +33,11 @@ export class RoomService implements OnApplicationBootstrap, BeforeApplicationShu
   ) {}
 
   onApplicationBootstrap(): void {
+    this.contents.onFlush((pageIds) =>
+      Promise.all(pageIds.flatMap((id) => this.rooms.get(id) ?? []).map((room) => this.save(room))),
+    );
     this.changes.subscribe((event) => {
-      if ('signedOut' in event) return;
+      if (!('change' in event)) return;
       const { kind } = event.change;
       if (kind !== 'access' && kind !== 'members') return;
       for (const room of this.rooms.values()) {
@@ -160,7 +163,7 @@ export class RoomService implements OnApplicationBootstrap, BeforeApplicationShu
   private async write(room: Room): Promise<void> {
     const snapshot = room.snapshot();
     try {
-      const stored = await this.contents.save(room.pageId, snapshot);
+      const stored = await this.contents.save(room.pageId, snapshot, snapshot.editedBy);
       if (stored) room.saved(snapshot, stored);
       else this.discard(room);
     } catch (error) {

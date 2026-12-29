@@ -1,4 +1,4 @@
-import type { InviteDto, MemberDto, MemberRole, WorkspaceRole } from '@nova/shared';
+import type { InviteDto, MemberDto, MemberRole, PersonDto, WorkspaceRole } from '@nova/shared';
 
 export type Invite = { workspaceId: string; email: string; role: MemberRole; invitedBy: string };
 export type LinkedWorkspace = { id: string; name: string; memberCount: number };
@@ -7,6 +7,8 @@ export abstract class MemberRepository {
   /** Tranzaksiya oxirigacha a'zolar tarkibi o'zgarmaydi: oxirgi egasi yo'qolib qolmaydi. */
   abstract lock(workspaceId: string): Promise<void>;
   abstract list(workspaceId: string): Promise<MemberDto[]>;
+  /** Workspace'dan ketganlarning ham ismi. */
+  abstract people(userIds: string[]): Promise<PersonDto[]>;
   /** Allaqachon a'zo bo'lsa roli o'zgarmaydi, mehmon esa a'zoga aylanadi. */
   abstract add(workspaceId: string, userId: string, role: WorkspaceRole): Promise<void>;
   abstract setRole(workspaceId: string, userId: string, role: MemberRole): Promise<void>;

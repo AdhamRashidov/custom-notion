@@ -6,12 +6,13 @@ import {
   type PropertyValue,
   type RowValues,
   type Sort,
-  type TableView,
   TITLE_ID,
+  type ViewSettings,
 } from '@nova/shared';
 import { dayOf, relativeRange } from './dates';
 import { needsValue } from './operators';
-import { cellValue, displayText, findProperty, type Row } from './rows';
+import { ME, NOBODY, type People } from './people';
+import { cellValue, findProperty, isPeople, type Row, rowText } from './rows';
 
 /** To'ldirilmagan filtr hech narsani yashirmaydi. */
 export const isActive = ({ operator, value }: Filter): boolean => {
@@ -62,7 +63,8 @@ function matchesNumber({ operator, value }: Filter, actual: PropertyValue | unde
   }
 }
 
-function matchesOptions({ operator, value }: Filter, actual: PropertyValue | undefined) {
+/** Variantlar va odamlar: filtrdagilardan birortasi katakda bormi. */
+function matchesAny({ operator, value }: Filter, actual: PropertyValue | undefined) {
   const chosen = [actual].flat();
   const found = [value].flat().some((id) => chosen.includes(id as string));
   return operator === 'is_not' || operator === 'does_not_contain' ? !found : found;
@@ -87,11 +89,24 @@ function matchesText({ operator, value }: Filter, actual: string) {
   }
 }
 
-export function matches(filter: Filter, property: Property, row: Row, today: string): boolean {
+/** "Me" o'rniga ko'rayotgan odam; kirmagan odamga hech kim mos kelmaydi. */
+const withMyself = (filter: Filter, { me }: People): Filter => ({
+  ...filter,
+  value: [filter.value].flat().map((id) => (id === ME ? (me ?? ME) : String(id))),
+});
+
+export function matches(
+  filter: Filter,
+  property: Property,
+  row: Row,
+  today: string,
+  people: People = NOBODY,
+): boolean {
   const value = cellValue(property, row);
   if (filter.operator === 'is_empty') return value === undefined;
   if (filter.operator === 'is_not_empty') return value !== undefined;
-  if (hasOptions(property.type)) return matchesOptions(filter, value);
+  if (hasOptions(property.type)) return matchesAny(filter, value);
+  if (isPeople(property)) return matchesAny(withMyself(filter, people), value);
   switch (property.type) {
     case 'checkbox':
       return (value ?? false) === filter.value;
@@ -102,14 +117,14 @@ export function matches(filter: Filter, property: Property, row: Row, today: str
     case 'last_edited_time':
       return matchesDate(filter, startDay(value), today);
     default:
-      return matchesText(filter, displayText(property, value));
+      return matchesText(filter, rowText(property, row));
   }
 }
 
 const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 /** Variantlar nomi bo'yicha emas, ro'yxatdagi tartibi bo'yicha saralanadi. */
-function sortKey(property: Property, row: Row): string | number | undefined {
+function sortKey(property: Property, row: Row, { nameOf }: People): string | number | undefined {
   const value = cellValue(property, row);
   if (property.type === 'checkbox') return value ? 1 : 0;
   if (value === undefined || typeof value === 'number') return value;
@@ -119,14 +134,14 @@ function sortKey(property: Property, row: Row): string | number | undefined {
   }
   return typeof value === 'object' && !Array.isArray(value)
     ? value.start
-    : displayText(property, value);
+    : rowText(property, row, nameOf);
 }
 
 /** Bo'sh kataklar yo'nalishdan qat'i nazar oxirida turadi. */
-function compareBy(property: Property, direction: Sort['direction']) {
+function compareBy(property: Property, direction: Sort['direction'], people: People) {
   const sign = direction === 'ascending' ? 1 : -1;
   return (a: Row, b: Row): number => {
-    const [x, y] = [sortKey(property, a), sortKey(property, b)];
+    const [x, y] = [sortKey(property, a, people), sortKey(property, b, people)];
     if (x === undefined || y === undefined)
       return Number(x === undefined) - Number(y === undefined);
     if (typeof x === 'number' && typeof y === 'number') return sign * (x - y);
@@ -137,34 +152,43 @@ function compareBy(property: Property, direction: Sort['direction']) {
 type Query = {
   rows: Row[];
   properties: Property[];
-  view: TableView;
+  view: Pick<ViewSettings, 'filters' | 'sorts'>;
   search: string;
   today: string;
+  people?: People;
   /** Filtrga tushmasa ham ko'rinadigan (hozirgina yaratilgan) qator */
   keepId?: string;
 };
 
 /** Ko'rinishning filtri, qidiruv va saralash. Saralash bo'lmasa qatorlar o'z tartibida qoladi. */
-export function queryRows({ rows, properties, view, search, today, keepId }: Query): Row[] {
+export function queryRows({
+  rows,
+  properties,
+  view,
+  search,
+  today,
+  people = NOBODY,
+  keepId,
+}: Query): Row[] {
   const filters = view.filters.filter(isActive).flatMap((filter) => {
     const property = findProperty(properties, filter.propertyId);
     return property ? [{ filter, property }] : [];
   });
   const comparers = view.sorts.flatMap(({ propertyId, direction }) => {
     const property = findProperty(properties, propertyId);
-    return property ? [compareBy(property, direction)] : [];
+    return property ? [compareBy(property, direction, people)] : [];
   });
   const needle = search.trim().toLowerCase();
   const found = (row: Row) =>
     !needle ||
     [findProperty(properties, TITLE_ID)!, ...properties].some((property) =>
-      displayText(property, cellValue(property, row)).toLowerCase().includes(needle),
+      rowText(property, row, people.nameOf).toLowerCase().includes(needle),
     );
   return rows
     .filter(
       (row) =>
         row.page.id === keepId ||
-        (filters.every(({ filter, property }) => matches(filter, property, row, today)) &&
+        (filters.every(({ filter, property }) => matches(filter, property, row, today, people)) &&
           found(row)),
     )
     .sort((a, b) => {
@@ -177,7 +201,12 @@ export function queryRows({ rows, properties, view, search, today, keepId }: Que
 }
 
 /** Yangi qator filtrlangan ko'rinishda yo'qolib qolmasligi uchun filtrga mos qiymat bilan ochiladi. */
-export function valuesForNewRow(filters: Filter[], properties: Property[], today: string) {
+export function valuesForNewRow(
+  filters: Filter[],
+  properties: Property[],
+  today: string,
+  { me }: People = NOBODY,
+) {
   const values: RowValues = {};
   for (const filter of filters.filter(isActive)) {
     const property = properties.find((p) => p.id === filter.propertyId);
@@ -194,6 +223,9 @@ export function valuesForNewRow(filters: Filter[], properties: Property[], today
       if (!isDefault) values[property.id] = first as string;
     } else if (property.type === 'multi_select') {
       values[property.id] = [first as string];
+    } else if (property.type === 'person') {
+      const id = first === ME ? me : (first as string);
+      if (id) values[property.id] = [id];
     } else if (property.type === 'select') {
       values[property.id] = first as string;
     } else if (['number', 'checkbox'].includes(property.type) || filter.operator === 'is') {

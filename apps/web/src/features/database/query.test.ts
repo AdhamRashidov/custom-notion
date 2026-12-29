@@ -6,7 +6,8 @@ import {
   type Property,
   readValue,
   type RowValues,
-  type TableView,
+  type ViewSettings,
+  defaultView,
 } from '@nova/shared';
 import { describe, expect, it } from 'vitest';
 import { relativeRange } from './dates';
@@ -53,13 +54,13 @@ const rows = [
   row('B', { d: day('2027-01-03') }),
   row('', { n: 0 }),
 ];
-const EMPTY: TableView = { name: '', hidden: [], wrapped: [], widths: {}, filters: [], sorts: [] };
+const EMPTY: ViewSettings = defaultView('table');
 const filter = (
   propertyId: string,
   operator: Filter['operator'],
   value: Filter['value'] = null,
 ): Filter => ({ id: propertyId + operator, propertyId, operator, value });
-const query = (view: Partial<TableView>, search = '') =>
+const query = (view: Partial<ViewSettings>, search = '') =>
   queryRows({ rows, properties, view: { ...EMPTY, ...view }, search, today: TODAY }).map(
     (r) => r.page.title,
   );

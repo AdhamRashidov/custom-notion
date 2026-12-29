@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { ErrorState } from '@/components/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { roomOf, usePageRoom } from '@/features/live/use-page-room';
-import { setCachedUpdatedAt, useCreatePage } from '@/features/pages/use-pages';
+import { setCachedSave, useCreatePage } from '@/features/pages/use-pages';
 import type { EditorHandle } from './block-editor';
 
 const EditorSkeleton = () => (
@@ -32,15 +32,15 @@ type Props = {
 };
 
 export function PageEditor({ page, emptyState, ref }: Props) {
-  const { status, doc, mode, savedAt, isTooLarge } = usePageRoom(page.id);
+  const { status, doc, mode, lastSave, isTooLarge } = usePageRoom(page.id);
   const create = useCreatePage(page.workspaceId);
   const client = useQueryClient();
 
   useEffect(() => {
-    if (savedAt) setCachedUpdatedAt(client, page, savedAt);
+    if (lastSave) setCachedSave(client, page, lastSave);
     // Faqat yangi yozuvda: sahifaning boshqa o'zgarishlari vaqtni orqaga qaytarmasin
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [savedAt]);
+  }, [lastSave]);
   useEffect(() => {
     const id = `too-large-${page.id}`;
     if (isTooLarge) {

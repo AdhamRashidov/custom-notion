@@ -3,13 +3,21 @@ import {
   type AddPropertyInput,
   addOptionSchema,
   addPropertySchema,
+  type AddViewInput,
+  addViewSchema,
   type CreateRowCommand,
   createRowSchema,
+  type MoveOptionInput,
+  moveOptionSchema,
   type MovePropertyInput,
   movePropertySchema,
+  type MoveViewInput,
+  moveViewSchema,
   type PropertyOption,
   type SetValueInput,
   setValueSchema,
+  type SetValuesInput,
+  setValuesSchema,
   type UpdateOptionInput,
   updateOptionSchema,
   type UpdatePropertyInput,
@@ -36,13 +44,42 @@ export class TableController {
     return this.tables.get(id, viewerId);
   }
 
-  @Patch('databases/:id/view')
+  @Post('databases/:id/views')
+  addView(
+    @Param('id', IdPipe) id: string,
+    @Body(new ZodPipe(addViewSchema)) input: AddViewInput,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.tables.addView(id, input, user.id);
+  }
+
+  @Patch('databases/:id/views/:viewId')
   configureView(
     @Param('id', IdPipe) id: string,
+    @Param('viewId', IdPipe) viewId: string,
     @Body(new ZodPipe(updateViewSchema)) input: UpdateViewInput,
     @CurrentUser() user: UserDto,
   ) {
-    return this.tables.configureView(id, input, user.id);
+    return this.tables.configureView(id, viewId, input, user.id);
+  }
+
+  @Post('databases/:id/views/:viewId/move')
+  moveView(
+    @Param('id', IdPipe) id: string,
+    @Param('viewId', IdPipe) viewId: string,
+    @Body(new ZodPipe(moveViewSchema)) input: MoveViewInput,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.tables.moveView(id, viewId, input, user.id);
+  }
+
+  @Delete('databases/:id/views/:viewId')
+  removeView(
+    @Param('id', IdPipe) id: string,
+    @Param('viewId', IdPipe) viewId: string,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.tables.removeView(id, viewId, user.id);
   }
 
   @Post('databases/:id/rows')
@@ -52,6 +89,15 @@ export class TableController {
     @CurrentUser() user: UserDto,
   ) {
     return this.tables.createRow(id, input, user.id);
+  }
+
+  @Put('databases/:id/values')
+  setValues(
+    @Param('id', IdPipe) id: string,
+    @Body(new ZodPipe(setValuesSchema)) input: SetValuesInput,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.tables.setValues(id, input, user.id);
   }
 
   @Put('pages/:id/value')
@@ -120,6 +166,17 @@ export class TableController {
     @CurrentUser() user: UserDto,
   ) {
     return this.tables.updateOption(id, propertyId, optionId, input, user.id);
+  }
+
+  @Post('databases/:id/properties/:propertyId/options/:optionId/move')
+  moveOption(
+    @Param('id', IdPipe) id: string,
+    @Param('propertyId', IdPipe) propertyId: string,
+    @Param('optionId', IdPipe) optionId: string,
+    @Body(new ZodPipe(moveOptionSchema)) input: MoveOptionInput,
+    @CurrentUser() user: UserDto,
+  ) {
+    return this.tables.moveOption(id, propertyId, optionId, input, user.id);
   }
 
   @Delete('databases/:id/properties/:propertyId/options/:optionId')

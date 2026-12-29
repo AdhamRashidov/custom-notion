@@ -14,6 +14,15 @@ const { slash_menu: menu } = en;
 export const editorDictionary = {
   ...en,
   placeholders: { ...en.placeholders, default: 'Press / to insert blocks' },
+  file_blocks: {
+    ...en.file_blocks,
+    add_button_text: {
+      image: 'Add an image',
+      video: 'Embed or upload a video',
+      audio: 'Embed or upload an audio file',
+      file: 'Upload or embed a file',
+    },
+  },
   slash_menu: {
     ...menu,
     paragraph: { ...menu.paragraph, title: 'Text' },
@@ -43,5 +52,9 @@ export const BLOCK_MENU: [title: string, shortcut?: string][] = [
   ['Quote', '"'],
   ['Table'],
   ['Divider', '---'],
+  ['Image'],
+  ['Video'],
+  ['Audio'],
   ['Code', '```'],
+  ['File'],
 ];

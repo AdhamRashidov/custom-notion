@@ -29,7 +29,8 @@ Buyruqlar va tuzilma: [README.md](README.md). Nima quriladi, nima yo'q: [docs/SC
 - API bo'sh ulanishni oldidagi proksidan uzoqroq ushlaydi (`main.ts`): teskarisida tasodifiy 500 chiqadi.
 - Baza xatolari logga so'rov parametrlarisiz yoziladi (`shared/database-error.ts`): ularda parol xeshi bo'lishi mumkin.
 - Testlarda klient `browser(t)` yoki `signUp(t)` orqali olinadi: har biri alohida IP, limitlar aralashmaydi.
-- API faqat JSON body qabul qiladi (CSRF himoyasi). `express.urlencoded` ni yoqmang.
+- API faqat JSON body qabul qiladi, o'zgartiruvchi so'rovni begona `Origin` dan rad etadi (`ForeignOriginGuard`): CSRF himoyasi.
+  `express.urlencoded` ni yoqmang.
 - `esbuild` ildizdagi `overrides` bilan bitta versiyada: aks holda `npm install` `tsx` ning binar faylini o'chirib yuboradi.
 - Vitest 3 da qoldirilgan: 5-versiya npm 11.5 da `npm i <paket>` dan keyin native modulini yo'qotadi.
 
@@ -91,13 +92,46 @@ Buyruqlar va tuzilma: [README.md](README.md). Nima quriladi, nima yo'q: [docs/SC
 
 - Database ham, uning qatori ham oddiy sahifa: `pages.kind = 'database'`, qator `parent_id` orqali ulanadi. Sarlavha, ikonka,
   tartib va trash sahifalar modelidan keladi; `modules/table` faqat ustunlar, ko'rinish va qiymatlarni saqlaydi.
+- Bir database'da bir nechta ko'rinish (`views`): Table, Board, Calendar, Timeline, List, Gallery. Hammasi bitta `LayoutProps` oladi
+  (`features/database/layouts.tsx`): filtr, qidiruv va saralash allaqachon qo'llangan. Board'ga guruh, Calendar va Timeline'ga
+  sana ustuni kerak: yo'q bo'lsa server o'zi yaratadi (`Table.settled`). Yangi sozlama `viewSettings` va `defaultView` ga qo'shiladi.
 - Aylantirish bir tomonlama va server tasdig'idan keyin ko'rsatiladi (`useTurnIntoDatabase`): ungacha jadval so'rovi 404 oladi.
 - Qiymatni o'qish va turini almashtirish qoidalari `packages/shared/property-value.ts` da: API ham, "necha qiymat yo'qoladi"
   savoli ham shundan foydalanadi. Qiymat doim `cellValue()` orqali o'qiladi: o'chirilgan variantlarni shu tashlaydi.
 - Filtr, saralash va qidiruv brauzerda, sof funksiyalarda: `features/database/query.ts` (testi yonida). Sanalar mahalliy matn.
+- Odamlar: `usePersonName()` ismni, `useAssignablePeople` tanlash ro'yxatini beradi. `DatabaseDto.people` da faqat jadvalda
+  uchraydigan odamlar, email'siz: uni kirmagan odam ham oladi. Ketgan odamning ismi qoladi, qayta qo'shib bo'lmaydi.
+- Sana matni faqat `formatDate(value, property)` orqali: format ustunniki. Eslatma vaqti (`reminder.at`) brauzerda UTC lahza
+  qilib hisoblanadi (`reminders.ts`), server vaqt mintaqasini bilmaydi.
+- Sukutdagi holat saqlanmaydi; u almashsa server eski kataklarga avvalgisini yozib qo'yadi (`keepingStatuses`).
 - Kataklar va ko'rinish `useDatabaseActions` orqali o'zgaradi: darhol ko'rinadi, serverga bitta navbatda boradi.
+- Guruhlash sof `group/group.ts` da, hisoblar `calculate.ts` da (testlari yonida). Qatorni guruhlar orasida va ichida
+  ko'chirish hamma ko'rinishda bitta `useRowMoves` orqali; sudrashning o'zi `use-drag.ts`.
+- Ko'rinish turlari `layouts.tsx` da ro'yxatga olinadi: tarkibi va Layout bo'limidagi sozlamalari (`Settings`).
+- Ommaviy amal (`/databases/:id/values`, `/pages/trash`, `/pages/restore`) bitta tranzaksiya, ko'pi bilan `BULK_MAX` qator.
 - Darhol saqlanadigan matn maydonlari `useDraft` orqali: Escape bekor qiladi, maydon yoki sahifa yopilsa saqlanadi.
 - Menyudan maydon yoki oyna ochadigan ish `useAfterClose` orqali, aks holda yopilayotgan menyu fokusni tortib oladi.
+
+## Fayllar
+
+- Fayl bazada (`files`, `file_chunks`), 2 MB bo'laklarda; huquqi sahifasidan keladi. Yagona JSON bo'lmagan so'rov
+  `PUT /files/:id/chunks/:index`: uni `OwnOriginGuard` himoya qiladi.
+- Fayl turini server o'zi aniqlaydi; SVG, HTML va noma'lumi faqat yuklab olinadi. Manzil faqat `fileSrc`/`mediaSrc` orqali.
+- Files katagiga faqat shu qatorga yuklangan fayl yoziladi. Yuklangan fayl blokka `editBlock` orqali tushadi.
+
+## Calendar va Timeline
+
+- Ikkalasi `useSchedule` orqali: sana ustuni, sudrash va huquq shu yerda. Sudrash `use-date-drag.ts` da (pointer hodisalari).
+- Sanani surish faqat `date-move.ts` da: soat matn sifatida suriladi, `reminder.at` esa boshlanish bilan birga (testi yonida).
+- Joylashuv sof funksiyalarda: `calendar/layout.ts`, `timeline/lines.ts`. Timeline faqat ko'rinadigan qator va kunlarni chizadi.
+- Yopishgan jadval ustida `scroll-padding` ishlatilmaydi: fokus vaqt o'qini surib yuboradi.
+
+## Eslatma va Inbox
+
+- Bog'liqlik yo'nalishi: `table → notification → page`. Katak yozilishining oqibatlari `CellEffectsService` da, o'sha tranzaksiyada.
+- `reminders` jadvali navbat: `ReminderScheduler` 5 soniyada tekshiradi, `take` qator qulfi bilan bir martalikni ta'minlaydi.
+  O'chib turgan paytdagilari yoqilgach ketadi, Trash'dagisi tiklanguncha kutadi, o'tgan vaqtga qo'yilgani yuborilmaydi.
+- Xabarni faqat sahifani ocha oladigan odam oladi va ko'radi; `{ notified }` faqat o'sha odamning oynalariga boradi.
 
 ## Web
 

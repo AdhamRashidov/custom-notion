@@ -64,6 +64,20 @@
       "when": 1798540597144,
       "tag": "0008_live_content",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798548153924,
+      "tag": "0009_views_files_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798548157127,
+      "tag": "0010_drop_single_view",
+      "breakpoints": true
     }
   ]
 }

@@ -9,5 +9,13 @@ export abstract class PageContentRepository {
    * Bazadagi versiya `version` dan farq qilsa (boshqa jarayon yozgan), ikkalasi birlashtiriladi.
    * Sahifa butunlay o'chirilgan bo'lsa null.
    */
-  abstract save(pageId: string, content: StoredContent): Promise<SavedContent | null>;
+  abstract save(
+    pageId: string,
+    content: StoredContent,
+    editedBy: string | null,
+  ): Promise<SavedContent | null>;
+  /** Hech ochilmagan sahifalar natijada bo'lmaydi. */
+  abstract loadMany(pageIds: string[]): Promise<Map<string, Uint8Array>>;
+  /** Yangi yaratilgan sahifalarning matni. */
+  abstract addMany(states: Map<string, Uint8Array>): Promise<void>;
 }

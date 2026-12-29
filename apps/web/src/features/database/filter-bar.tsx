@@ -9,10 +9,11 @@ import { useDatabaseContext } from './database-context';
 import { formatLocal, RELATIVE_DATES } from './dates';
 import { FilterEditor } from './filter-editor';
 import { needsValue, OPERATORS } from './operators';
+import { ME, type People } from './people';
 import { PropertyPicker } from './property-picker';
 import { PropertyIcon } from './property-types';
 import { isActive } from './query';
-import { findProperty, TITLE_PROPERTY } from './rows';
+import { findProperty, isPeople, TITLE_PROPERTY } from './rows';
 import { SortEditor } from './sort-editor';
 
 const CHIP = 'h-6 rounded-full px-2 font-normal';
@@ -29,7 +30,7 @@ type Props = {
 
 /** Qo'llangan saralash va filtrlar. Ular bo'lmasa ko'rinmaydi. */
 export function FilterBar({ openChip, onOpenChip, onAddFilter }: Props) {
-  const { properties, view, actions } = useDatabaseContext();
+  const { properties, view, people, actions } = useDatabaseContext();
   const { filters, sorts } = view;
   if (filters.length === 0 && sorts.length === 0) return null;
   const setFilters = (next: Filter[]) => actions.configureView({ filters: next });
@@ -70,7 +71,7 @@ export function FilterBar({ openChip, onOpenChip, onAddFilter }: Props) {
                 className={cn(CHIP, 'max-w-64', isActive(filter) && 'text-primary')}
               >
                 <PropertyIcon type={property.type} />
-                <span className="truncate">{describeFilter(filter, property)}</span>
+                <span className="truncate">{describeFilter(filter, property, people.nameOf)}</span>
                 <ChevronDown />
               </Button>
             </PopoverTrigger>
@@ -98,16 +99,21 @@ export function FilterBar({ openChip, onOpenChip, onAddFilter }: Props) {
   );
 }
 
-function describeFilter(filter: Filter, { name, type, options }: Property): string {
+function describeFilter(filter: Filter, property: Property, nameOf: People['nameOf']): string {
+  const { name, type, options } = property;
   if (!isActive(filter)) return name;
   const { operator, value } = filter;
   const label = OPERATORS[type].find(([o]) => o === operator)?.[1] ?? '';
   if (!needsValue(operator)) return `${name}: ${label}`;
   if (typeof value === 'boolean') return `${name}: ${value ? 'Checked' : 'Unchecked'}`;
-  const describe = (item: string) =>
-    options.find((o) => o.id === item)?.name ??
-    RELATIVE_DATES.find(([id]) => id === item)?.[1] ??
-    (type === 'date' || type.endsWith('_time') ? formatLocal(item) : item);
+  const describe = (item: string) => {
+    if (isPeople(property)) return item === ME ? 'Me' : nameOf(item);
+    return (
+      options.find((o) => o.id === item)?.name ??
+      RELATIVE_DATES.find(([id]) => id === item)?.[1] ??
+      (type === 'date' || type.endsWith('_time') ? formatLocal(item, property) : item)
+    );
+  };
   const text = [value]
     .flat()
     .map(String)

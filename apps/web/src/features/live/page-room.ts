@@ -19,6 +19,8 @@ const MAX_WAIT_MS = 1_500;
 /** Hujjatga serverdan kelgan o'zgarish: qayta yuborilmaydi. */
 export const REMOTE = 'remote';
 
+type LastSave = { updatedAt: string; updatedBy: string | null };
+
 export type RoomState = {
   /** `opening` da hujjat hali bo'sh, `gone` da esa sahifa yo'q yoki yopilgan */
   status: 'opening' | 'open' | 'gone';
@@ -26,8 +28,8 @@ export type RoomState = {
   doc: Y.Doc;
   mode: LiveMode;
   people: PersonHere[];
-  /** Matn oxirgi marta bazaga yozilgan vaqt */
-  savedAt: string | null;
+  /** Matn oxirgi marta bazaga qachon va kim tomonidan yozilgan */
+  lastSave: LastSave | null;
   /** Hujjat chegaradan oshdi, oxirgi tahrir saqlanmayapti */
   isTooLarge: boolean;
 };
@@ -36,7 +38,7 @@ const EMPTY_STATE: Omit<RoomState, 'doc'> = {
   status: 'opening',
   mode: 'view',
   people: [],
-  savedAt: null,
+  lastSave: null,
   isTooLarge: false,
 };
 
@@ -200,7 +202,7 @@ export class PageRoom {
         }
         return this.show();
       case 'saved':
-        return this.confirm(message.seq, message.updatedAt);
+        return this.confirm(message.seq, message);
       case 'refused':
         if (message.reason === 'mode') return this.postpone(message.seq);
         this.serverVector = fromBase64(message.vector);
@@ -335,9 +337,9 @@ export class PageRoom {
     return { update, seq: null, isStructural: true, isAccepted: false };
   }
 
-  private confirm(seq: number, savedAt: string): void {
+  private confirm(seq: number, { updatedAt, updatedBy }: LastSave): void {
     this.edits = this.edits.filter((edit) => !edit.isAccepted || edit.seq! > seq);
-    this.update({ savedAt });
+    this.update({ lastSave: { updatedAt, updatedBy } });
     if (this.hasUnsaved) return;
     this.update({ isTooLarge: false });
     window.clearTimeout(this.keepTimer);

@@ -8,7 +8,9 @@ import { PageActions } from '@/features/pages/page-actions';
 import { PageIcon } from '@/features/pages/page-icon';
 import { canRename } from '@/features/pages/page-permissions';
 import { pageTitle } from '@/features/pages/page-tree';
-import { useUpdatePage } from '@/features/pages/use-pages';
+import { isDuplicateKey } from '@/features/pages/duplicate-key';
+import { useCanDuplicate } from '@/features/pages/use-can-duplicate';
+import { useDuplicatePage, useUpdatePage } from '@/features/pages/use-pages';
 import { cn } from '@/lib/utils';
 import { useDatabaseContext } from './database-context';
 import { EditableCell, PropertyCell, ReadOnlyCell } from './property-cell';
@@ -28,6 +30,9 @@ type Props = {
   dropProps: ComponentProps<'div'>;
   /** Saralangan ko'rinishda qo'lda tartiblab bo'lmaydi */
   handleProps?: ComponentProps<'button'>;
+  isSelected: boolean;
+  /** `extend`: Shift bosilgan. O'zgartira olmaydigan odamda bo'lmaydi */
+  onSelect?: (extend: boolean) => void;
 };
 
 export function TableRow({
@@ -41,31 +46,57 @@ export function TableRow({
   marker,
   dropProps,
   handleProps,
+  isSelected,
+  onSelect,
 }: Props) {
   const { view } = useDatabaseContext();
   const { page } = row;
+  const duplicate = useDuplicatePage();
+  const canDuplicate = useCanDuplicate(page);
   return (
     <div
       role="row"
       className={cn(
         'group/row flex',
         isOpen && 'bg-accent/50',
+        isSelected && 'bg-primary/10',
         marker === 'before' && 'shadow-[inset_0_2px_var(--primary)]',
         marker === 'after' && 'shadow-[inset_0_-2px_var(--primary)]',
       )}
+      onKeyDown={(event) => {
+        // Ochiq tahrirlagich va menyu ham shu yerga ko'tariladi, lekin ularning tugmasi boshqa joyda
+        if (!canDuplicate || !isDuplicateKey(event)) return;
+        if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
+        event.preventDefault();
+        duplicate.mutate(page);
+      }}
       {...dropProps}
     >
-      <div className="w-6 shrink-0 pt-2 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100">
+      <div
+        className={cn(
+          'flex w-6 shrink-0 items-start justify-end gap-0.5 pt-2 pr-1.5 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 sm:w-11',
+          isSelected && 'opacity-100',
+        )}
+      >
         {handleProps && (
           <button
             type="button"
             aria-label={`Drag ${pageTitle(page)}`}
-            className="hover:bg-accent text-muted-foreground cursor-grab rounded-sm py-0.5"
+            className="hover:bg-accent text-muted-foreground cursor-grab rounded-sm py-0.5 max-sm:hidden"
             tabIndex={-1}
             {...handleProps}
           >
             <GripVertical className="size-4" />
           </button>
+        )}
+        {onSelect && (
+          <input
+            type="checkbox"
+            aria-label={`Select ${pageTitle(page)}`}
+            className="accent-primary mt-[3px] size-3.5 shrink-0"
+            checked={isSelected}
+            onChange={(event) => onSelect((event.nativeEvent as MouseEvent).shiftKey)}
+          />
         )}
       </div>
       {columns.map((property) => (
@@ -98,7 +129,7 @@ type TitleCellProps = { page: PageDto; wrap: boolean; onOpen: () => void } & Pic
   'isNaming' | 'onNamed'
 >;
 
-function TitleCell({ page, wrap, isNaming, onNamed, onOpen }: TitleCellProps) {
+export function TitleCell({ page, wrap, isNaming, onNamed, onOpen }: TitleCellProps) {
   const { edit, save } = useUpdatePage(page);
   const label = `Name of ${pageTitle(page)}`;
   const name = (

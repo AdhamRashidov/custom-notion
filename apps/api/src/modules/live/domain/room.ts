@@ -32,6 +32,8 @@ export type Snapshot = {
   state: Uint8Array;
   version: number;
   edits: number;
+  /** Oxirgi tahrir egasi */
+  editedBy: string | null;
   seqs: Map<Peer, number>;
 };
 
@@ -59,6 +61,7 @@ export class Room {
   /** Qabul qilingan va bazaga yozilgan tahrirlar soni */
   private edits = 0;
   private savedEdits = 0;
+  private editedBy: string | null = null;
 
   constructor(
     readonly pageId: string,
@@ -129,6 +132,7 @@ export class Room {
     const { added, isStructural } = this.merge(data);
     this.size += data.length;
     this.edits++;
+    this.editedBy = peer.person?.id ?? null;
     seat.seq = seq;
     peer.send({ type: 'accepted', pageId, seq, update: added && encode(added) });
     this.relay(added ? Y.mergeUpdates([data, added]) : data, isStructural, peer);
@@ -145,12 +149,13 @@ export class Room {
   snapshot(): Snapshot {
     const state = this.encodeState();
     const seqs = new Map([...this.seats].map(([peer, { seq }]) => [peer, seq]));
-    return { state, version: this.version, edits: this.edits, seqs };
+    const { version, edits, editedBy } = this;
+    return { state, version, edits, editedBy, seqs };
   }
 
   /** Snapshot bazaga yozildi. Unga boshqa jarayonning tahrirlari qo'shilgan bo'lsa, ular ham tarqaladi. */
   saved(
-    { state, version, edits, seqs }: Snapshot,
+    { state, version, edits, editedBy: updatedBy, seqs }: Snapshot,
     stored: { state: Uint8Array; version: number; updatedAt: Date },
   ): void {
     const { pageId } = this;
@@ -165,7 +170,7 @@ export class Room {
     this.savedEdits = edits;
     const updatedAt = stored.updatedAt.toISOString();
     for (const [peer, seq] of seqs) {
-      if (this.seats.has(peer)) peer.send({ type: 'saved', pageId, seq, updatedAt });
+      if (this.seats.has(peer)) peer.send({ type: 'saved', pageId, seq, updatedAt, updatedBy });
     }
   }
 

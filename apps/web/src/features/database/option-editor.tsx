@@ -1,14 +1,19 @@
 'use client';
 
-import { OPTION_COLORS, type Property, type PropertyOption } from '@nova/shared';
-import { ArrowLeft, Check, Trash2 } from 'lucide-react';
+import { defaultStatus, OPTION_COLORS, type Property, type PropertyOption } from '@nova/shared';
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Trash2 } from 'lucide-react';
 import { SelectField } from '@/components/select-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDraft } from '@/hooks/use-draft';
 import { useDatabaseContext } from './database-context';
-import { STATUS_GROUP_LABELS } from './option-picker';
 import { optionBackground } from './option-pill';
+import { STATUS_GROUP_LABELS, stepPlace } from './options';
+
+const STEPS = [
+  [-1, 'Move up', ArrowUp],
+  [1, 'Move down', ArrowDown],
+] as const;
 
 type Props = { property: Property; option: PropertyOption; onBack: () => void };
 
@@ -28,6 +33,7 @@ export function OptionEditor({ property, option, onBack }: Props) {
         </Button>
         <Input
           autoFocus
+          onFocus={(event) => event.target.select()}
           aria-label="Option name"
           maxLength={80}
           value={text}
@@ -58,6 +64,32 @@ export function OptionEditor({ property, option, onBack }: Props) {
             {color === option.color && <Check className="size-3.5" />}
           </button>
         ))}
+      </div>
+      <div>
+        {STEPS.map(([step, label, Icon]) => {
+          const to = stepPlace(property, option.id, step);
+          return (
+            <Button
+              key={label}
+              variant="ghost"
+              className="w-full justify-start"
+              disabled={!to}
+              onClick={() => to && actions.moveOption(property.id, option.id, to)}
+            >
+              <Icon /> {label}
+            </Button>
+          );
+        })}
+        {property.type === 'status' && (
+          <Button
+            variant="ghost"
+            className="w-full justify-start"
+            disabled={defaultStatus(property) === option.id}
+            onClick={() => actions.configureProperty(property.id, { defaultOptionId: option.id })}
+          >
+            <Check /> Set as default
+          </Button>
+        )}
       </div>
       <Button
         variant="ghost"

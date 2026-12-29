@@ -139,7 +139,7 @@ describe('sahifani ulashish', () => {
     await guest.call('put', `/pages/${row.id}/value`, value, 200);
     const path = `/databases/${db.id}`;
     await guest.call('patch', `/pages/${db.id}`, { title: 'X' }, 403);
-    await guest.call('patch', `${path}/view`, { name: 'X' }, 403);
+    await guest.call('patch', `${path}/views/${path.split('/').at(-1)}`, { name: 'X' }, 403);
     await guest.call('post', `${path}/properties`, { type: 'text' }, 403);
     await guest.call('delete', `${path}/properties/${properties[0]!.id}`, undefined, 403);
   });

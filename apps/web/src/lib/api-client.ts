@@ -21,7 +21,7 @@ export const isForbidden = (error: unknown) =>
 export const isDenied = (error: unknown) =>
   error instanceof ApiError && ['FORBIDDEN', 'NOT_FOUND', 'RULE_VIOLATION'].includes(error.code);
 
-const OFFLINE: ApiFailure['error'] = {
+export const OFFLINE: ApiFailure['error'] = {
   code: 'INTERNAL',
   message: "Can't reach the server. Check your connection and try again.",
 };
@@ -39,6 +39,12 @@ let activeUserId: string | null = null;
 export function bindToUser(userId: string): void {
   activeUserId = userId;
 }
+
+/** Havola orqali kirgan odamda null. */
+export const boundUser = () => activeUserId;
+
+export const isTemporary = (error: unknown) =>
+  error instanceof ApiError && ['INTERNAL', 'UNAVAILABLE', 'RATE_LIMITED'].includes(error.code);
 
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
   let payload: ApiResponse<T>;

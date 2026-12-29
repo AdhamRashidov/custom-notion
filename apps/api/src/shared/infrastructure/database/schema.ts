@@ -1,14 +1,16 @@
 import {
   ACCESS_LEVELS,
+  type DateValue,
   MEMBER_ROLES,
+  NOTIFICATION_KINDS,
   PAGE_KINDS,
   type Property,
   type RowValues,
-  type TableView,
+  type DatabaseViewDto,
   USE_CASES,
   WORKSPACE_ACCESS,
 } from '@nova/shared';
-import { isNotNull, sql } from 'drizzle-orm';
+import { isNotNull, isNull, sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
   boolean,
@@ -167,12 +169,15 @@ export const pages = pgTable(
     kind: text({ enum: PAGE_KINDS }).notNull().default('page'),
     title: text().notNull(),
     icon: text(),
+    cover: text(),
+    coverPosition: integer('cover_position').notNull().default(50),
     position: orderKey().notNull(),
     /** Workspace a'zolarining huquqi; null = otasidagidek, ildizda esa to'liq. */
     workspaceAccess: text('workspace_access', { enum: WORKSPACE_ACCESS }),
     /** Havolasi bor har kim o'qiy oladi. */
     webAccess: boolean('web_access').notNull().default(false),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
     trashedAt: timestamp('trashed_at', { withTimezone: true }),
     /** Qaysi sahifa o'chirilganda bu ham trash'ga tushgan (o'zi bo'lsa: ildiz). */
     trashedRootId: uuid('trashed_root_id'),
@@ -218,7 +223,7 @@ export const databases = pgTable('databases', {
     .primaryKey()
     .references(() => pages.id, { onDelete: 'cascade' }),
   properties: jsonb().$type<Property[]>().notNull(),
-  view: jsonb().$type<TableView>().notNull(),
+  views: jsonb().$type<DatabaseViewDto[]>().notNull(),
 });
 
 /** Jadval qatorining qiymatlari. `jsonb`: har bir katak alohida, boshqalariga tegmasdan yoziladi. */
@@ -228,3 +233,83 @@ export const pageProperties = pgTable('page_properties', {
     .references(() => pages.id, { onDelete: 'cascade' }),
   values: jsonb().$type<RowValues>().notNull(),
 });
+
+/** Yuklangan fayl. Uni ko'rish huquqi sahifasidan keladi. */
+export const files = pgTable(
+  'files',
+  {
+    id: uuid().primaryKey(),
+    pageId: uuid('page_id')
+      .notNull()
+      .references(() => pages.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    mime: text().notNull(),
+    size: integer().notNull(),
+    uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
+    /** null = hali to'liq yuklanmagan */
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('files_page_idx').on(t.pageId),
+    index('files_unfinished_idx').on(t.createdAt).where(isNull(t.completedAt)),
+  ],
+);
+
+/** Bo'laklab: katta video xotiraga butunlay o'qilmaydi, o'rtasidan ham o'ynatiladi. */
+export const fileChunks = pgTable(
+  'file_chunks',
+  {
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => files.id, { onDelete: 'cascade' }),
+    index: integer().notNull(),
+    data: bytes().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.fileId, t.index] })],
+);
+
+/** Sana katagidagi eslatma. Katak o'zgarsa qator ham almashadi. */
+export const reminders = pgTable(
+  'reminders',
+  {
+    pageId: uuid('page_id')
+      .notNull()
+      .references(() => pages.id, { onDelete: 'cascade' }),
+    propertyId: uuid('property_id').notNull(),
+    remindAt: timestamp('remind_at', { withTimezone: true }).notNull(),
+    /** Qatorga hech kim biriktirilmagan bo'lsa shu odamga boradi */
+    setBy: uuid('set_by').references(() => users.id, { onDelete: 'cascade' }),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.pageId, t.propertyId] }),
+    index('reminders_due_idx').on(t.remindAt).where(isNull(t.sentAt)),
+  ],
+);
+
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    pageId: uuid('page_id')
+      .notNull()
+      .references(() => pages.id, { onDelete: 'cascade' }),
+    kind: text({ enum: NOTIFICATION_KINDS }).notNull(),
+    /** Kim qilgani; eslatmada null */
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    /** Qaysi ustun va (eslatmada) qaysi sana */
+    propertyName: text('property_name').notNull(),
+    date: jsonb().$type<DateValue>(),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('notifications_user_idx').on(t.userId, t.workspaceId, t.createdAt)],
+);

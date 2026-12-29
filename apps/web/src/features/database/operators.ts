@@ -25,6 +25,11 @@ const NUMBER: Operators = [
   ...EMPTINESS,
 ];
 const OPTION: Operators = [['is', 'Is'], ['is_not', 'Is not'], ...EMPTINESS];
+const PEOPLE: Operators = [
+  ['contains', 'Contains'],
+  ['does_not_contain', 'Does not contain'],
+  ...EMPTINESS,
+];
 const DATE: Operators = [
   ['is_relative', 'Is relative to today'],
   ['is', 'Is'],
@@ -49,6 +54,10 @@ export const OPERATORS: Record<PropertyType, Operators> = {
   date: DATE,
   created_time: DATE,
   last_edited_time: DATE,
+  person: PEOPLE,
+  created_by: PEOPLE,
+  last_edited_by: PEOPLE,
+  files: EMPTINESS,
   checkbox: [['is', 'Is']],
 };
 

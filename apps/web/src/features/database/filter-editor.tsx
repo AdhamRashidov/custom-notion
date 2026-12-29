@@ -6,10 +6,13 @@ import { SelectField } from '@/components/select-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDraft } from '@/hooks/use-draft';
+import { useDatabaseContext } from './database-context';
 import { DateInput } from './date-input';
 import { RELATIVE_DATES, type RelativeDate } from './dates';
 import { defaultFilterValue, needsValue, OPERATORS } from './operators';
 import { OptionPill } from './option-pill';
+import { PersonPicker } from './person-picker';
+import { isPeople } from './rows';
 
 type Props = {
   filter: Filter;
@@ -61,6 +64,11 @@ type ValueProps = Pick<Props, 'filter' | 'property'> & {
 };
 
 function FilterValue({ filter: { operator, value }, property, onChange }: ValueProps) {
+  const { page } = useDatabaseContext();
+  if (isPeople(property)) {
+    const chosen = Array.isArray(value) ? value : [];
+    return <PersonPicker pageId={page.id} chosen={chosen} withMe onChange={onChange} />;
+  }
   if (hasOptions(property.type)) {
     const chosen = Array.isArray(value) ? value : [];
     return (

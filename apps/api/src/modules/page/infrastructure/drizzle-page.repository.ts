@@ -1,12 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { UpdatePageInput } from '@nova/shared';
-import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, like, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { Database } from '../../../shared/infrastructure/database/database.js';
-import { pages, workspaces } from '../../../shared/infrastructure/database/schema.js';
+import { files, pages, workspaces } from '../../../shared/infrastructure/database/schema.js';
 import type { Sibling } from '../domain/ordering.js';
 import { Page } from '../domain/page.js';
 import { type GeneralAccess, PageRepository } from '../domain/page.repository.js';
+
+/** Postgres bitta so'rovda 65 535 parametrdan ortig'ini olmaydi. */
+const INSERT_BATCH = 1_000;
 
 @Injectable()
 export class DrizzlePageRepository extends PageRepository {
@@ -105,14 +108,36 @@ export class DrizzlePageRepository extends PageRepository {
     return result.rows.length > 0;
   }
 
-  async add(page: Page): Promise<void> {
-    await this.db.client.insert(pages).values(page.snapshot);
+  async add(...added: Page[]): Promise<void> {
+    for (let i = 0; i < added.length; i += INSERT_BATCH) {
+      const batch = added.slice(i, i + INSERT_BATCH);
+      await this.db.client.insert(pages).values(batch.map((page) => page.snapshot));
+    }
   }
 
-  async edit(id: string, { title, icon, kind }: UpdatePageInput): Promise<Page | null> {
+  async hasImage(pageId: string, fileId: string): Promise<boolean> {
+    const found = await this.db.client
+      .select({ id: files.id })
+      .from(files)
+      .where(
+        and(
+          eq(files.id, fileId),
+          eq(files.pageId, pageId),
+          isNotNull(files.completedAt),
+          like(files.mime, 'image/%'),
+        ),
+      );
+    return found.length > 0;
+  }
+
+  async edit(
+    id: string,
+    { title, icon, kind, cover, coverPosition }: UpdatePageInput,
+    updatedBy: string,
+  ): Promise<Page | null> {
     const [row] = await this.db.client
       .update(pages)
-      .set({ title, icon, kind, updatedAt: new Date() })
+      .set({ title, icon, kind, cover, coverPosition, updatedBy, updatedAt: new Date() })
       .where(and(eq(pages.id, id), isNull(pages.trashedAt)))
       .returning();
     return row ? Page.restoreFrom(row) : null;

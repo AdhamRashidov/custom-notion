@@ -2,20 +2,25 @@
 
 import {
   hasOptions,
+  isComplete,
   isComputed,
   parseNumber,
   type Property,
   type PropertyValue,
+  statusForCheck,
 } from '@nova/shared';
-import { ArrowUpRight, Check } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { can } from '@/features/pages/page-permissions';
 import { cn } from '@/lib/utils';
+import { CheckMark } from './check-mark';
 import { useDatabaseContext } from './database-context';
+import { FilesCell } from './files/files-cell';
 import { DateEditor } from './date-editor';
 import { OptionPicker } from './option-picker';
+import { PersonEditor } from './person-picker';
 import { cellValue, type Row } from './rows';
 import { TextEditor } from './text-editor';
 import { linkOf, ValueDisplay } from './value-display';
@@ -125,6 +130,19 @@ export function PropertyCell({ property, row, wrap = false }: Props) {
     );
   }
 
+  if (property.type === 'status' && property.showAs === 'checkbox') {
+    return (
+      <CheckboxCell
+        label={label}
+        checked={isComplete(property, value)}
+        disabled={isReadOnly}
+        onChange={(isChecked) => save(statusForCheck(property, isChecked) ?? null)}
+      />
+    );
+  }
+
+  if (property.type === 'files') return <FilesCell property={property} row={row} wrap={wrap} />;
+
   const display = <ValueDisplay property={property} value={value} wrap={wrap} />;
   if (!isReadOnly && (hasOptions(property.type) || property.type === 'date')) {
     return (
@@ -133,11 +151,27 @@ export function PropertyCell({ property, row, wrap = false }: Props) {
         display={display}
         editor={(close) =>
           property.type === 'date' ? (
-            <DateEditor value={value} onChange={save} />
+            <DateEditor property={property} value={value} onChange={save} />
           ) : (
             <OptionPicker property={property} value={value} onChange={save} onClose={close} />
           )
         }
+      />
+    );
+  }
+
+  if (!isReadOnly && property.type === 'person') {
+    return (
+      <EditableCell
+        label={label}
+        display={display}
+        editor={() => (
+          <PersonEditor
+            pageId={page.id}
+            value={value}
+            onChange={(ids, people) => actions.setValue(page, property.id, ids, people)}
+          />
+        )}
       />
     );
   }
@@ -201,14 +235,7 @@ function CheckboxCell({ label, checked, disabled, onChange }: CheckboxProps) {
       className={CELL}
       onClick={disabled ? undefined : () => onChange(!checked)}
     >
-      <span
-        className={cn(
-          'mt-0.5 grid size-4 place-items-center rounded-[3px] border-[1.5px]',
-          checked ? 'bg-primary border-primary text-primary-foreground' : 'border-foreground/60',
-        )}
-      >
-        {checked && <Check className="size-3" strokeWidth={3} />}
-      </span>
+      <CheckMark checked={checked} />
     </button>
   );
 }

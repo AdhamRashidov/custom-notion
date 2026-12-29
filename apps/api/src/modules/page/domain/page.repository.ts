@@ -22,9 +22,11 @@ export abstract class PageRepository {
   abstract splitTrash(id: string): Promise<void>;
   abstract siblings(workspaceId: string, parentId: string | null): Promise<Sibling[]>;
   abstract isInSubtree(rootId: string, pageId: string): Promise<boolean>;
-  abstract add(page: Page): Promise<void>;
+  abstract add(...pages: Page[]): Promise<void>;
+  /** Shu sahifaga yuklangan tayyor rasmmi. */
+  abstract hasImage(pageId: string, fileId: string): Promise<boolean>;
   /** Faqat berilgan maydonlarni yozadi; sahifa trash'da bo'lsa null. */
-  abstract edit(id: string, changes: UpdatePageInput): Promise<Page | null>;
+  abstract edit(id: string, changes: UpdatePageInput, updatedBy: string): Promise<Page | null>;
   /** Berilmagan maydonga tegmaydi. */
   abstract setAccess(id: string, access: GeneralAccess): Promise<void>;
   abstract place(id: string, parentId: string | null, position: string): Promise<void>;

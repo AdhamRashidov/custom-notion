@@ -15,6 +15,7 @@ import { type WebSocket, WebSocketServer } from 'ws';
 import { Changes } from '../../../shared/application/changes.js';
 import { WebUrl } from '../../../shared/application/web-url.js';
 import { describeError } from '../../../shared/database-error.js';
+import { isOwnOrigin } from '../../../shared/presentation/own-origin.js';
 import { RequestAuthenticator } from '../../../shared/presentation/request-authenticator.js';
 import { ChangeFeedService } from '../application/change-feed.service.js';
 import { RoomService } from '../application/room.service.js';
@@ -72,20 +73,14 @@ export class LiveGateway implements OnApplicationBootstrap, OnModuleDestroy {
 
   private upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
     socket.on('error', () => socket.destroy());
+    // WebSocket CORS'ga bo'ysunmaydi: begona sayt foydalanuvchi cookie'si bilan ulana olmasin.
     // Buzuq manzil xato chiqarsa, ushlaydigan hech kim yo'q: butun jarayon to'xtardi
     const [path] = (req.url ?? '').split('?');
-    if (path !== LIVE_PATH || !this.isOwnOrigin(req)) {
+    if (path !== LIVE_PATH || !isOwnOrigin(req, this.web)) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
     this.sockets.handleUpgrade(req, socket, head, (ws) => this.sockets.emit('connection', ws, req));
-  }
-
-  /** Begona sayt foydalanuvchi cookie'si bilan ulana olmasin: WebSocket CORS'ga bo'ysunmaydi. */
-  private isOwnOrigin({ headers }: IncomingMessage): boolean {
-    if (!headers.origin || !URL.canParse(headers.origin)) return false;
-    const { origin, host } = new URL(headers.origin);
-    return origin === new URL(this.web.to('/')).origin || host === headers['x-forwarded-host'];
   }
 
   private accept(socket: WebSocket, req: IncomingMessage): void {
@@ -121,6 +116,7 @@ export class LiveGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private async handle(connection: Connection, message: ClientMessage): Promise<void> {
     if (message.type === 'hello') return this.greet(connection, message);
     if (!connection.isReady) return connection.close(BAD_MESSAGE);
+    if (!(await connection.sessionCheck)) return;
     switch (message.type) {
       case 'ping':
         return connection.send({ type: 'pong' });
@@ -161,13 +157,20 @@ export class LiveGateway implements OnApplicationBootstrap, OnModuleDestroy {
     await Promise.all(own.map((connection) => this.recheckSession(connection)));
   }
 
-  private async recheckSession(connection: Connection): Promise<boolean> {
+  /** Natija kelguncha shu ulanishning xabarlari kutib turadi: chiqqandan keyingi tahrir o'tib ketmaydi. */
+  private recheckSession(connection: Connection): Promise<boolean> {
+    connection.sessionCheck = this.isSignedIn(connection);
+    return connection.sessionCheck;
+  }
+
+  private async isSignedIn(connection: Connection): Promise<boolean> {
     try {
       if (!connection.session || (await connection.session.isActive())) return true;
       this.forget(connection);
       connection.close(LIVE_SIGNED_OUT);
     } catch (error) {
       this.logger.error(`Sessiya tekshirilmadi: ${describeError(error)}`);
+      connection.close(SERVER_ERROR); // brauzer qayta ulanib, saqlanmaganini yuboradi
     }
     return false;
   }

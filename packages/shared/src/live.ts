@@ -47,7 +47,8 @@ export type LiveChange =
   | { kind: 'pages' }
   | { kind: 'access' }
   | { kind: 'members' }
-  | { kind: 'database'; databaseId: string };
+  | { kind: 'database'; databaseId: string }
+  | { kind: 'notifications' };
 
 export type ServerMessage =
   | { type: 'ready' }
@@ -64,7 +65,7 @@ export type ServerMessage =
   /** O'z tahririmiz qabul qilindi; `update`: birlashtirishda server qo'shgan o'zgarish */
   | { type: 'accepted'; pageId: string; seq: number; update: string | null }
   /** `seq` gacha yuborilgan hamma narsa bazada */
-  | { type: 'saved'; pageId: string; seq: number; updatedAt: string }
+  | { type: 'saved'; pageId: string; seq: number; updatedAt: string; updatedBy: string | null }
   /** O'zgarish qabul qilinmadi: huquqi yo'q yoki sahifa Trash'da (`mode`), hujjat katta (`size`) */
   | { type: 'refused'; pageId: string; seq: number; reason: 'mode' | 'size'; vector: string }
   | { type: 'mode'; pageId: string; mode: LiveMode }

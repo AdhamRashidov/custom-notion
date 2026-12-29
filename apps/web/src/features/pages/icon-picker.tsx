@@ -1,11 +1,14 @@
 'use client';
 
+import type { PageDto } from '@nova/shared';
 import { useQuery } from '@tanstack/react-query';
 import { defaultEmojiDataResolver, EmojiPicker } from 'frimousse';
 import { type ReactNode, useState } from 'react';
 import { ErrorState } from '@/components/error-state';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ImageUpload } from '@/features/files/image-upload';
 
 const LOAD_TIMEOUT_MS = 10_000;
 const NOTE = 'text-muted-foreground absolute inset-0 grid place-items-center text-sm';
@@ -27,9 +30,9 @@ function useEmojiData() {
   });
 }
 
-type Props = { hasIcon: boolean; onChange: (icon: string | null) => void; children: ReactNode };
+type Props = { page: PageDto; onChange: (icon: string | null) => void; children: ReactNode };
 
-export function IconPicker({ hasIcon, onChange, children }: Props) {
+export function IconPicker({ page, onChange, children }: Props) {
   const [open, setOpen] = useState(false);
   const pick = (icon: string | null) => {
     onChange(icon);
@@ -38,19 +41,30 @@ export function IconPicker({ hasIcon, onChange, children }: Props) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent align="start" className="h-84 w-80 gap-2 p-2">
-        {hasIcon && (
-          <Button variant="ghost" size="sm" className="self-end" onClick={() => pick(null)}>
-            Remove
-          </Button>
-        )}
-        <EmojiList onPick={pick} />
+      <PopoverContent align="start" className="h-84 w-80 gap-0 p-0">
+        <Tabs defaultValue="emoji">
+          <TabsList>
+            <TabsTrigger value="emoji">Emoji</TabsTrigger>
+            <TabsTrigger value="upload">Upload</TabsTrigger>
+            {page.icon !== null && (
+              <Button variant="ghost" size="sm" className="ml-auto" onClick={() => pick(null)}>
+                Remove
+              </Button>
+            )}
+          </TabsList>
+          <TabsContent value="emoji" className="p-2">
+            <EmojiList onPick={pick} />
+          </TabsContent>
+          <TabsContent value="upload">
+            <ImageUpload uploadKey={`icon:${page.id}`} pageId={page.id} onUploaded={pick} />
+          </TabsContent>
+        </Tabs>
       </PopoverContent>
     </Popover>
   );
 }
 
-function EmojiList({ onPick }: { onPick: (emoji: string) => void }) {
+export function EmojiList({ onPick }: { onPick: (emoji: string) => void }) {
   const { data, error, refetch } = useEmojiData();
   if (error) return <ErrorState error={error} onRetry={() => void refetch()} />;
   if (!data) return <p className="text-muted-foreground m-auto text-sm">Loading…</p>;

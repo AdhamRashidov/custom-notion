@@ -9,10 +9,13 @@ export type PageState = {
   kind: PageKind;
   title: string;
   icon: string | null;
+  cover: string | null;
+  coverPosition: number;
   position: string;
   workspaceAccess: WorkspaceAccess | null;
   webAccess: boolean;
   createdBy: string | null;
+  updatedBy: string | null;
   trashedAt: Date | null;
   trashedRootId: string | null;
   createdAt: Date;
@@ -38,10 +41,26 @@ export class Page {
       id: randomUUID(),
       workspaceAccess: isPrivate ? 'none' : null,
       webAccess: false,
+      cover: null,
+      coverPosition: 50,
+      updatedBy: input.createdBy,
       trashedAt: null,
       trashedRootId: null,
       createdAt: now,
       updatedAt: now,
+    });
+  }
+
+  /** Mazmuni o'sha, muallifi va vaqti yangi. Havola orqali ochiqlik nusxaga o'tmaydi. */
+  copy(changes: Partial<PageState> & Pick<PageState, 'id' | 'createdBy'>): Page {
+    const now = new Date();
+    return new Page({
+      ...this.snapshot,
+      webAccess: false,
+      updatedBy: changes.createdBy,
+      createdAt: now,
+      updatedAt: now,
+      ...changes,
     });
   }
 

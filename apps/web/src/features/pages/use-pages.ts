@@ -1,4 +1,4 @@
-import type { CreatePageInput, PageDto, UpdatePageInput } from '@nova/shared';
+import { BULK_MAX, type CreatePageInput, type PageDto, type UpdatePageInput } from '@nova/shared';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -74,9 +74,20 @@ export async function patchCachedPage(
   client.setQueryData<PageDto>(pageKey(page.id), (cached) => cached && patch(cached));
 }
 
-/** Matn yozilgan vaqt. Ketayotgan so'rovlarga tegmaydi: ular bilan kelgan boshqa o'zgarish yo'qolmasin. */
-export function setCachedUpdatedAt(client: QueryClient, page: PageDto, updatedAt: string) {
-  const patch = (p: PageDto) => (p.id === page.id ? { ...p, updatedAt } : p);
+type Save = Pick<PageDto, 'updatedAt' | 'updatedBy'>;
+
+/**
+ * Matn qachon va kim tomonidan yozilgani. Ketayotgan so'rovlarga tegmaydi: ular bilan kelgan boshqa
+ * o'zgarish yo'qolmasin.
+ */
+export function setCachedSave(client: QueryClient, page: PageDto, save: Save) {
+  const updatedBy = save.updatedBy ?? page.updatedBy;
+  const patch = (p: PageDto) =>
+    p.id === page.id ? { ...p, updatedAt: save.updatedAt, updatedBy } : p;
+  // "Last edited by" ustunida yangi odamning ismi hali noma'lum bo'lishi mumkin
+  if (page.parentId && updatedBy !== page.updatedBy) {
+    void client.invalidateQueries({ queryKey: ['database', page.parentId] });
+  }
   client.setQueryData<PageDto[]>(listKey(page.workspaceId), (list) => list?.map(patch));
   client.setQueryData<PageDto>(pageKey(page.id), (cached) => cached && patch(cached));
 }
@@ -160,8 +171,8 @@ export function useUpdatePage(page: PageDto) {
     meta: { inlineError: true },
     scope: { id: `page-${page.id}` },
     mutationFn: (draft: UpdatePageInput) => patchPage(page.id, draft),
-    onSuccess: async ({ title, icon, updatedAt }, draft) => {
-      await patchCachedPage(client, page, { title, icon, updatedAt });
+    onSuccess: async ({ title, icon, cover, coverPosition, updatedAt }, draft) => {
+      await patchCachedPage(client, page, { title, icon, cover, coverPosition, updatedAt });
       settleDraft(page.id, draft);
       toast.dismiss(toastId);
     },
@@ -210,6 +221,34 @@ function useTreeMutation(
         client.invalidateQueries({ queryKey: trashKey(page.workspaceId) }),
         client.invalidateQueries({ queryKey: ['page'] }),
       ]);
+    },
+  });
+}
+
+/** Nusxa asl sahifaning yonida paydo bo'ladi; ochiq sahifa ochiqligicha qoladi. */
+export function useDuplicatePage() {
+  const client = useQueryClient();
+  const router = useRouter();
+  return useMutation({
+    scope: { id: 'duplicate-page' }, // ketma-ket bosilsa nomlari ham ketma-ket bo'lsin
+    mutationFn: async (page: PageDto) => {
+      const id = `duplicate-${page.id}`;
+      toast.loading('Duplicating…', { id });
+      try {
+        return await api<PageDto>('POST', `/pages/${page.id}/duplicate`);
+      } finally {
+        toast.dismiss(id);
+      }
+    },
+    onSuccess: async (copy) => {
+      await Promise.all(
+        [listKey(copy.workspaceId), ['database']].map((queryKey) =>
+          client.invalidateQueries({ queryKey }),
+        ),
+      );
+      toast(`Duplicated as “${pageTitle(copy)}”`, {
+        action: { label: 'Open', onClick: () => router.push(pageHref(copy)) },
+      });
     },
   });
 }
@@ -280,4 +319,51 @@ export function useTrashPage() {
       toast('Moved to Trash', { action: { label: 'Undo', onClick: () => restore.mutate(page) } });
     },
   );
+}
+
+/** Server bitta so'rovda qabul qiladigan bo'laklar. */
+export const inBulks = (pages: PageDto[]): string[][] =>
+  Array.from({ length: Math.ceil(pages.length / BULK_MAX) }, (_, index) =>
+    pages.slice(index * BULK_MAX, (index + 1) * BULK_MAX).map(({ id }) => id),
+  );
+
+type TreeAction = { pages: PageDto[]; action: 'trash' | 'restore' };
+
+/** Bir nechta sahifani birdan o'chiradi: bir bo'lakning xatosi qolganlarini to'xtatmaydi. */
+export function useTrashPages() {
+  const client = useQueryClient();
+  const { mutate } = useMutation({
+    mutationFn: async ({ pages, action }: TreeAction) => {
+      const done: PageDto[] = [];
+      for (const ids of inBulks(pages)) {
+        await api('POST', `/pages/${action}`, { ids }).then(
+          () => done.push(...pages.filter(({ id }) => ids.includes(id))),
+          () => {},
+        );
+      }
+      return done;
+    },
+    onMutate: async ({ pages, action }) => {
+      const queryKey = listKey(pages[0]!.workspaceId);
+      await client.cancelQueries({ queryKey });
+      if (action === 'restore') return;
+      const removed = new Set(pages.map(({ id }) => id));
+      client.setQueryData<PageDto[]>(queryKey, (list) => list?.filter((p) => !removed.has(p.id)));
+    },
+    onSuccess: (done, { pages, action }) => {
+      const failed = pages.length - done.length;
+      if (failed > 0) toast.error(`Couldn’t ${action} ${failed} of ${pages.length} pages`);
+      if (action === 'restore' || done.length === 0) return;
+      toast(`Moved ${done.length} ${done.length === 1 ? 'page' : 'pages'} to Trash`, {
+        action: { label: 'Undo', onClick: () => mutate({ pages: done, action: 'restore' }) },
+      });
+    },
+    onSettled: (_done, _error, { pages }) =>
+      Promise.all(
+        [listKey, trashKey].map((key) =>
+          client.invalidateQueries({ queryKey: key(pages[0]!.workspaceId) }),
+        ),
+      ),
+  });
+  return (pages: PageDto[]) => pages.length > 0 && mutate({ pages, action: 'trash' });
 }

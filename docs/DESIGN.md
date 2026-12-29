@@ -54,6 +54,24 @@ Haqiqiy Notion'dan (app.notion.com, 1280px oyna) 2026-12-28 da o'lchangan. Qaysi
 
 - Ustun sarlavhasi 36px, 14px matn; qator taxminan 37px. Name ustuni 280px, yangi ustun 200px.
 
+### Calendar (haqiqiy Notion'dan, 2026-12-29)
+
+- Haftalar sahifaning o'zida to'xtovsiz aylanadi, ochilganda bugungi hafta tepada. Oy nomi (14px/600) va hafta kunlari
+  yuqorida yopishib turadi, nomi aylantirishga ergashadi. O'ngda "No date (N)", "‹ Today ›".
+- Hafta kamida 118px, dam olish kunlari sidebar rangida. Kun raqami o'ngda 14px, bugun qizil doira, boshqa oy kulrang,
+  oyning birinchisi "Jan 1". Kun ustiga borilganda chapda 24px "+".
+- Karta: 28px, radius 6px, matn 14px/600, yonlari 6px, orasi 3px; ustunlar nom ostida. Yangi ko'rinishda faqat nom.
+- Sahifa o'rtada ochiladi. Hafta dushanbadan boshlanadi (Notion'da yakshanbadan ham bo'ladi).
+- Telefonda kunlarda nuqtalar, tanlangan kunning sahifalari ostida.
+
+### Timeline (haqiqiy Notion'dan, 2026-12-29)
+
+- To'liq kenglikda. Kun kengligi Month'da 38px. Sarlavhada oylar 14px/600 (yil faqat chapdagisida), kunlar 12px; bugun
+  qizil doira, "hozir" qizil chiziq va nuqta.
+- Qator 35px, karta 34px, radius 6px; sig'magan nom kartadan o'ngga chiqib turadi. Ustiga borilganda kunlari sarlavhada
+  kulrang bilan belgilanadi. Ekrandan tashqaridagi karta uchun chetda 16px strelka.
+- Jadval sukut bo'yicha yopiq: "»" ochadi, "«" yopadi, nom ustuni 268px. Sahifa yonda ochiladi.
+
 ## Muharrir
 
 | Blok                   | Matn                     | Blok balandligi (1 qator)          |
@@ -76,7 +94,26 @@ Haqiqiy Notion'dan (app.notion.com, 1280px oyna) 2026-12-28 da o'lchangan. Qaysi
 - Sarlavhada Enter birinchi blokka o'tadi. Bo'sh ro'yxat qatorida Enter ro'yxatdan chiqaradi, ichkaridagisi avval bir
   daraja tashqariga suriladi. Ochiq toggle'dan keyingi Enter uning ichiga yozadi.
 
-**Bizda hali yo'q:** rasm/fayl bloklari (saqlash joyi kerak), blok menyusida "Copy link" va "Move to", menyuda qidiruv.
+**Bizda hali yo'q:** blok menyusida "Copy link" va "Move to", menyuda qidiruv.
+
+## Rasm va fayllar
+
+2026-12-29 da haqiqiy Notion'dan o'lchangan.
+
+- **Bo'sh blok:** "/image" + Enter to'liq kenglikda 46px och kulrang joy qo'yadi, ichida ikonka va kulrang yozuv: "Add an
+  image", "Embed or upload a video", "Embed or upload an audio file", "Upload or embed a file". Ostida, o'rtada darhol
+  518px oyna ochiladi: Upload ("Upload file" tugmasi) va Link tablari, faolining ostida chiziq. Joy bosilsa oyna qayta
+  ochiladi, Escape faqat oynani yopadi.
+- **Muqova:** yuqori panel ostida, to'liq kenglikda, balandligi 30vh (ko'pi bilan 280px); ikonka uning pastki chetiga chiqib
+  turadi. Sarlavha ustiga borilganda "Add icon" va "Add cover"; Add cover galereyadan tasodifiysini qo'yadi. Muqova ustiga
+  borilganda o'ng yuqorida (12px) qo'shilgan tugmalar: Change, Reposition, yuklab olish. Reposition'da "Save position",
+  "Cancel" va "Drag image to reposition".
+- **Change oynasi:** 515px; Gallery, Upload, Link, o'ngda "Remove". "Color & Gradient" bo'limi: 4 ustun, plitka 117×61,
+  radius 4px, orasi 6px; 4 ta rang va 5 ta gradient (`--cover-*`). Qorong'i mavzudagi qiymatlari taxminiy.
+
+O'lchanmagan, taxminan qilingan: rasm ustidagi tugmalar tartibi, yuklash foizi va xatosi ko'rinishi, Files katagi oynasi.
+
+**Bizda yo'q:** Unsplash va GIPHY tablari, ikonkada tayyor belgilar to'plami.
 
 ## Birga tahrirlash
 
@@ -89,22 +126,52 @@ Haqiqiy Notion'dan (app.notion.com, 1280px oyna) 2026-12-28 da o'lchangan. Qaysi
 - Birinchi ustun qo'shilganda panelga filtr, saralash va qidiruv ikonkalari chiqadi.
 - **Ustun turlari:** Text, Number, Select, Multi-select, Status, Date, Person, Files, Checkbox, URL, Phone, Email, Formula,
   Button, ID, Place, Created/Last edited time va by. (Ro'yxat o'rtasi to'liq ko'rilmagan.)
-- **Status:** uch guruh (To-do, In progress, Complete); yangi qatorga o'zi "Not started" qo'yiladi.
-- **Sana oynasi:** matnli kiritish, kalendar (tanlangan kun ko'k, bugun qizil doira), End date, Date format, Include time,
-  Remind (None, On day of event, 1 day / 2 days / 1 week before, hammasi 9:00), Clear.
+- **Status:** uch guruh (To-do, In progress, Complete); yangi qatorga o'zi "Not started" qo'yiladi. Oynasida tepada tanlangani
+  va kursor, chiziq bilan ajratilgan guruhlar, oxirida "Edit property": nom, guruhlar "+" bilan, qatorda tutqich, pill,
+  "DEFAULT" va strelka (nom, rang, guruh, sukut, o'chirish), Wrap content, Display as (Select / Checkbox).
+- **Sana oynasi:** kiritish (vaqt yoqilsa ikki yarim: sana | vaqt), kalendar (tanlangan kun ko'k, bugun qizil doira) ustida
+  "Today", vaqt yoqilganda "Now". Keyin End date, Date format, Include time (sukut 9:00 AM), Time format, Remind, chiziq, Clear.
+  Qiymat o'ngda kulrang, ro'yxati yonida ochiladi.
+- **Sana formati** ustunniki: Full date (`January 5, 2027 9:00 AM`, sukut), Short date, Month/Day/Year, Day/Month/Year,
+  Year/Month/Day, Relative; vaqti 12 yoki 24 soat.
+- **Remind:** vaqtsiz sanada None, On day of event, 1 day, 2 days, 1 week before (hammasi 9:00 AM). Vaqtlida None, At time of
+  event, 5/10/15/30 minutes, 1 hour, 2 hours before, 1 day va 2 days before (bu ikkisi baribir 9:00 AM).
 - **Muddat o'tishi:** eslatmasi bor o'tgan sana qizil va soat belgisi bilan chiqadi, status "Done" bo'lsa ham.
   Eslatmasiz o'tgan sana oddiy rangda qoladi.
+- **Inbox:** sidebar tepasida, "New page" qalamidan oldin 28px ikonka, o'qilmagani belgida. Panel 373px, sidebar yonida
+  kontent ustida, soyali. Sarlavha 14px/600, o'ngda "<<" va filtr: Status — Unread & read (sukut), Unread, Archived.
+  Bo'shida o'rtada kulrang belgi va "You're all caught up".
 - **Sana filtri:** Is, Is before, Is after, Is on or before, Is on or after, Is between, Is relative to today, Is empty,
   Is not empty. Sukut bo'yicha "This week". Natija bo'sh bo'lsa "Edit filters" va "New page" tugmalari chiqadi.
 - **Ustun menyusi:** nom, Edit property, Change type, Filter, Sort, Calculate, Freeze, Hide, Wrap content, Insert left/right,
   Duplicate va boshqalar.
 - **Qator ham sahifa:** ustiga borilganda OPEN tugmasi; o'ng yarmida sahifa ochiladi (sarlavha, xususiyatlar, muharrir).
-  Qator belgilansa ustida ommaviy tahrirlash paneli chiqadi.
+  Qator belgilansa ustida ommaviy tahrirlash paneli chiqadi (Shift oraliqni belgilaydi, Escape bekor qiladi).
 
-**Bizda hali yo'q:** Person, Files, Formula, Button, ID, Place turlari; Remind va muddat bildirishnomasi; Calculate, Freeze,
-Duplicate; qatorlarni ommaviy belgilash; Board va boshqa ko'rinishlar. Sana shu sabab hech qachon qizarmaydi.
+**Bizda hali yo'q:** Formula, Button, ID, Place turlari; Timezone; Freeze.
+
+**Taxmin, Notion'da o'lchanmagan:** vaqtsiz sana kun tugagach, oraliq esa oxirida qizaradi; "Today" shu kunni tanlaydi;
+Inbox tashqarisi bosilsa yopiladi; Inbox qatorining ko'rinishi.
+
+## Database ko'rinishlari
+
+2026-12-29 da o'lchangan.
+
+- **Tablar:** "+" oxirgi tabdan keyin; menyusi 356px, 4 ustunli katakchalar. Yangi ko'rinish qo'shilgach "New view" sozlamalari
+  ochiladi, nom maydoni fokusda; nomsiz qolsa turining nomini oladi.
+- **View settings tartibi:** nom, Layout, Property visibility, Filter, Sort, Group, Copy link to view.
+- **Board:** ustun 276px, oralig'i 12px, radius 10px, foni variant rangining ~3-6% i. Sarlavhada belgi va guruh rangidagi son,
+  "•••" va "+" faqat ustiga borilganda. Karta 260px, faqat nomi bo'lsa 38px, matn 14px/500. "+ New page" xuddi shunday hoshiyali
+  katak. Sukut: Color columns va Wrap yoqilgan, preview yo'q. Bo'sh "No Status" ustuni chiqmaydi.
+- **Karta:** ustiga borilganda qalam va "•••"; menyusi qidiruvli, pastida oxirgi tahrir. Menyu ochiqligida karta ko'karadi.
+- **Ustun menyusi:** Edit groups, Hide aggregation, Hide group, Move to Trash (guruhdagi hamma sahifa).
+- **Gallery:** o'rtacha karta ~260px, preview 144px, oralig'i 12px; preview'da sahifa matnining boshi (rasm bilan boshlansa o'sha rasm), bo'sh sahifada muqovasi; "+ New page" kulrang katak. Markazda ochiladi.
+- **List:** qator 31px, chiziqsiz; ustunlar o'ngda.
+- **Guruhlangan Table:** har guruhning o'z sarlavha qatori, qatorlari va "+ New page" i, oralig'i 24px; bo'sh guruhlar sukut
+  bo'yicha yashirin, soni ko'rsatilmaydi.
+- **Bizdagi farqlar:** karta menyusida "Move to group", "Move up" va "Move down" bor (sudramasdan ko'chirish uchun);
+  sana faqat oy bo'yicha, son va matn aniq qiymati bo'yicha guruhlanadi.
 
 ## Hali tekshirilmagan
 
-Saralash oynasi, boshqa turlar filtri, ustun kengligini o'zgartirish, sudrab ko'chirish, ⌘Z, nusxalash-qo'yish,
-eslatma bildirishnomasi.
+Saralash oynasi, boshqa turlar filtri, ustun kengligini o'zgartirish, sudrab ko'chirish, ⌘Z, nusxalash-qo'yish.

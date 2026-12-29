@@ -4,8 +4,10 @@ import type {
   InviteInput,
   InviteLinkDto,
   InviteResultDto,
+  MemberDto,
   MemberRole,
   MembersDto,
+  PersonDto,
   UserDto,
   WorkspaceDto,
 } from '@nova/shared';
@@ -151,6 +153,16 @@ export class MemberService {
   /** Yangi kirgan foydalanuvchini kutib turgan takliflarga qo'shadi. */
   acceptInvites(email: string): Promise<void> {
     return this.members.acceptInvites([email]);
+  }
+
+  /** Hisobi bor hamma: a'zolar va mehmonlar. */
+  participants(workspaceId: string): Promise<MemberDto[]> {
+    return this.members.list(workspaceId);
+  }
+
+  /** Faqat ismi: emailni ko'rishga huquqi yo'q odamga ham beriladi. */
+  people(userIds: Iterable<string>): Promise<PersonDto[]> {
+    return this.members.people([...new Set(userIds)]);
   }
 
   /** Workspace'dagi hamma: a'zolar, mehmonlar va hali kirmaganlar (`pending`). Kalit: email. */

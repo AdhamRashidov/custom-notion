@@ -5,6 +5,8 @@ import { UnitOfWork } from './unit-of-work.js';
 export type Change =
   /** `emails`: workspace'ni hali ochmagan, lekin xabar topishi kerak bo'lgan odamlar */
   | { workspaceId: string; change: LiveChange; emails?: string[] }
+  /** Inbox'i o'zgargan odam: xabar faqat uning oynalariga boradi */
+  | { notified: string }
   /** Sessiyalari yopilgan foydalanuvchi */
   | { signedOut: string };
 type Listener = (change: Change) => void;

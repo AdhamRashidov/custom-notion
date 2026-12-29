@@ -24,6 +24,8 @@
   --accent-foreground: #2c2c2b;
   --destructive: #bd302a;
   --destructive-foreground: #ffffff;
+  --today: #eb5757;
+  --today-foreground: #ffffff;
   --link: #1f76cc;
   --border: rgb(55 53 47 / 0.12);
   --input: rgb(55 53 47 / 0.18);
@@ -42,6 +44,24 @@
   --option-purple: #e8deee;
   --option-pink: #f5e0e9;
   --option-red: #ffe2dd;
+  --option-gray-ink: #787774;
+  --option-brown-ink: #9f6b53;
+  --option-orange-ink: #d9730d;
+  --option-yellow-ink: #cb912f;
+  --option-green-ink: #448361;
+  --option-blue-ink: #337ea9;
+  --option-purple-ink: #9065b0;
+  --option-pink-ink: #c14c8a;
+  --option-red-ink: #d44c47;
+  --cover-red: #f0908a;
+  --cover-yellow: #fbc158;
+  --cover-blue: #3f8fd6;
+  --cover-beige: #efe6d8;
+  --cover-teal-peach: linear-gradient(135deg, #58b8ae, #f8c9a4);
+  --cover-pink-red: linear-gradient(135deg, #f7a8c4, #e0555b);
+  --cover-red-orange: linear-gradient(135deg, #e2514c, #f7a14a);
+  --cover-sky-peach: linear-gradient(135deg, #a9d6f5, #fbd3b6);
+  --cover-blue-red: linear-gradient(120deg, #4b7bec, #9a62d4, #e4585f);
 }
 
 .dark {
@@ -76,6 +96,24 @@
   --option-purple: #492f64;
   --option-pink: #69314c;
   --option-red: #6e3630;
+  --option-gray-ink: #9b9b9b;
+  --option-brown-ink: #ba856f;
+  --option-orange-ink: #c77d48;
+  --option-yellow-ink: #ca9849;
+  --option-green-ink: #529e72;
+  --option-blue-ink: #5e87c9;
+  --option-purple-ink: #9d68d3;
+  --option-pink-ink: #d15796;
+  --option-red-ink: #df5452;
+  --cover-red: #a8544f;
+  --cover-yellow: #b98528;
+  --cover-blue: #2b659b;
+  --cover-beige: #6d655a;
+  --cover-teal-peach: linear-gradient(135deg, #37766f, #a9805f);
+  --cover-pink-red: linear-gradient(135deg, #a4637e, #933339);
+  --cover-red-orange: linear-gradient(135deg, #95322f, #a9682a);
+  --cover-sky-peach: linear-gradient(135deg, #4d7f9f, #a98267);
+  --cover-blue-red: linear-gradient(120deg, #2f519f, #64408c, #96383d);
 }
 
 @theme inline {
@@ -101,6 +139,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-today: var(--today);
+  --color-today-foreground: var(--today-foreground);
   --color-link: var(--link);
   --color-border: var(--border);
   --color-input: var(--input);

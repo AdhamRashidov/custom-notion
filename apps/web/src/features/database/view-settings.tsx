@@ -1,35 +1,28 @@
 'use client';
 
-import type { Property } from '@nova/shared';
-import {
-  ArrowLeft,
-  ArrowUpDown,
-  ChevronRight,
-  Eye,
-  EyeOff,
-  ListFilter,
-  type LucideIcon,
-  Settings2,
-  Table2,
-} from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { LAYOUT_NAMES, type Property, type ViewLayout } from '@nova/shared';
+import { ArrowUpDown, Eye, Link, ListFilter, Rows3, Settings2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useDraft } from '@/hooks/use-draft';
+import { copyLink } from '@/lib/copy-link';
 import { useDatabaseContext } from './database-context';
+import { GroupSettings } from './group/group-settings';
+import { LAYOUTS } from './layouts';
 import { PropertyPicker } from './property-picker';
-import { PropertyIcon } from './property-types';
-import { TITLE_PROPERTY } from './rows';
+import { shownProperties, TITLE_PROPERTY } from './rows';
+import { SettingsRow, SubPanel } from './settings/controls';
+import { PropertyVisibility } from './settings/property-visibility';
 import { SortEditor } from './sort-editor';
+import { viewHref } from './use-active-view';
 
-type Section = 'main' | 'visibility' | 'sort';
 type Props = { onAddFilter: (property: Property) => void };
 
 export function ViewSettings({ onAddFilter }: Props) {
-  const [open, setOpen] = useState(false);
+  const { settings, openSettings } = useDatabaseContext();
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={settings !== null} onOpenChange={(open) => openSettings(open ? 'main' : null)}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon" aria-label="View settings">
           <Settings2 />
@@ -38,7 +31,7 @@ export function ViewSettings({ onAddFilter }: Props) {
       <PopoverContent align="end" className="w-[290px] gap-1 p-2">
         <Panel
           onAddFilter={(property) => {
-            setOpen(false);
+            openSettings(null);
             onAddFilter(property);
           }}
         />
@@ -48,38 +41,50 @@ export function ViewSettings({ onAddFilter }: Props) {
 }
 
 function Panel({ onAddFilter }: Props) {
-  const { properties, view } = useDatabaseContext();
-  const [section, setSection] = useState<Section>('main');
-  const back = () => setSection('main');
-  const shown = properties.length - view.hidden.length;
+  const { page, properties, view, settings, openSettings } = useDatabaseContext();
+  const back = () => openSettings('main');
 
-  if (section === 'visibility') {
+  if (settings === 'layout') {
+    const { Settings } = LAYOUTS[view.layout];
+    return (
+      <SubPanel title="Layout" onBack={back}>
+        <LayoutPicker />
+        {Settings && <Settings />}
+      </SubPanel>
+    );
+  }
+  if (settings === 'visibility') {
     return (
       <SubPanel title="Property visibility" onBack={back}>
         <PropertyVisibility />
       </SubPanel>
     );
   }
-  if (section === 'sort') {
+  if (settings === 'sort') {
     return (
       <SubPanel title="Sort" onBack={back}>
         <SortEditor />
       </SubPanel>
     );
   }
+  if (settings === 'group') return <GroupSettings onBack={back} />;
   return (
     <>
-      <h2 className="px-2 py-1 text-xs font-medium">View settings</h2>
-      <ViewName />
-      <div className="flex h-7 items-center gap-2 px-2 text-sm">
-        <Table2 className="size-4 opacity-60" /> Layout
-        <span className="text-muted-foreground ml-auto">Table</span>
-      </div>
+      <h2 className="px-2 py-1 text-xs font-medium">
+        {settings === 'new' ? 'New view' : 'View settings'}
+      </h2>
+      <ViewName isNew={settings === 'new'} />
+      <SettingsRow
+        icon={LAYOUTS[view.layout].icon}
+        label="Layout"
+        value={LAYOUT_NAMES[view.layout]}
+        onClick={() => openSettings('layout')}
+      />
       <SettingsRow
         icon={Eye}
         label="Property visibility"
-        value={`${shown} shown`}
-        onClick={() => setSection('visibility')}
+        value={`${shownProperties(properties, view).length} shown`}
+        onClick={() => openSettings('visibility')}
       />
       <PropertyPicker
         title="Filter by"
@@ -92,90 +97,67 @@ function Panel({ onAddFilter }: Props) {
         icon={ArrowUpDown}
         label="Sort"
         value={String(view.sorts.length || '')}
-        onClick={() => setSection('sort')}
+        onClick={() => openSettings('sort')}
       />
+      <SettingsRow
+        icon={Rows3}
+        label="Group"
+        value={properties.find(({ id }) => id === view.groupBy)?.name}
+        onClick={() => openSettings('group')}
+      />
+      <Button
+        variant="ghost"
+        className="w-full justify-start gap-2 text-sm font-normal"
+        onClick={() => void copyLink(viewHref(page, view.id))}
+      >
+        <Link className="size-4! opacity-60" /> Copy link to view
+      </Button>
     </>
   );
 }
 
-type RowProps = { icon: LucideIcon; label: string; value: string; onClick?: () => void };
-
-function SettingsRow({ icon: Icon, label, value, ...props }: RowProps) {
-  return (
-    <button
-      type="button"
-      className="hover:bg-accent flex h-7 w-full items-center gap-2 rounded-md px-2 text-sm"
-      {...props}
-    >
-      <Icon className="size-4 opacity-60" /> {label}
-      <span className="text-muted-foreground ml-auto">{value}</span>
-      <ChevronRight className="size-4 opacity-40" />
-    </button>
-  );
-}
-
-type SubPanelProps = { title: string; onBack: () => void; children: ReactNode };
-
-function SubPanel({ title, onBack, children }: SubPanelProps) {
-  return (
-    <>
-      <div className="flex items-center gap-1">
-        <Button variant="ghost" size="icon" aria-label="Back" onClick={onBack}>
-          <ArrowLeft />
-        </Button>
-        <h2 className="text-sm font-medium">{title}</h2>
-      </div>
-      {children}
-    </>
-  );
-}
-
-function ViewName() {
+/** Har bir ko'rinishning o'z sozlamalari shu panelning ostiga qo'shiladi. */
+function LayoutPicker() {
   const { view, actions } = useDatabaseContext();
-  const { text, setText, save } = useDraft(view.name, (name) => {
+  return (
+    <div role="radiogroup" aria-label="Layout" className="grid grid-cols-3 gap-1.5 p-1">
+      {Object.entries(LAYOUTS).map(([layout, { icon: Icon }]) => (
+        <button
+          key={layout}
+          type="button"
+          role="radio"
+          aria-checked={view.layout === layout}
+          className="text-muted-foreground hover:bg-accent aria-checked:border-primary aria-checked:text-primary flex flex-col items-center gap-1 rounded-md border py-2 text-xs"
+          onClick={() => view.layout !== layout && actions.changeLayout(layout as ViewLayout)}
+        >
+          <Icon className="size-5" /> {LAYOUT_NAMES[layout as ViewLayout]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Yangi ko'rinishda maydon bo'sh: nom yozilmasa, turining nomi qoladi. */
+function ViewName({ isNew }: { isNew: boolean }) {
+  const { view, actions } = useDatabaseContext();
+  const { text, setText, save } = useDraft(isNew ? '' : view.name, (name) => {
     if (name.trim()) actions.configureView({ name: name.trim() });
   });
+  const { icon: Icon } = LAYOUTS[view.layout];
   return (
-    <Input
-      aria-label="View name"
-      maxLength={80}
-      value={text}
-      onChange={(event) => setText(event.target.value)}
-      onBlur={save}
-      onKeyDown={(event) => event.key === 'Enter' && save()}
-    />
-  );
-}
-
-function PropertyVisibility() {
-  const { properties, view, actions } = useDatabaseContext();
-  if (properties.length === 0) {
-    return <p className="text-muted-foreground px-2 py-3 text-sm">No properties yet</p>;
-  }
-  return (
-    <ul className="max-h-80 overflow-y-auto">
-      {properties.map(({ id, name, type }) => {
-        const hidden = view.hidden.includes(id);
-        const Icon = hidden ? EyeOff : Eye;
-        return (
-          <li key={id}>
-            <button
-              type="button"
-              aria-pressed={!hidden}
-              className="hover:bg-accent flex h-7 w-full items-center gap-2 rounded-md px-2 text-sm"
-              onClick={() =>
-                actions.configureView({
-                  hidden: hidden ? view.hidden.filter((h) => h !== id) : [...view.hidden, id],
-                })
-              }
-            >
-              <PropertyIcon type={type} />
-              <span className="truncate">{name}</span>
-              <Icon className={hidden ? 'ml-auto size-4 opacity-40' : 'ml-auto size-4'} />
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="flex items-center gap-1.5 px-1">
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-md border">
+        <Icon className="size-4 opacity-60" />
+      </span>
+      <Input
+        aria-label="View name"
+        placeholder="View name"
+        maxLength={80}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={save}
+        onKeyDown={(event) => event.key === 'Enter' && save()}
+      />
+    </div>
   );
 }

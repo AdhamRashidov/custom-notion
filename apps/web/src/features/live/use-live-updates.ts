@@ -16,9 +16,20 @@ function staleKeys(change: LiveChange): QueryKey[] {
       return PAGES;
     case 'database':
       return [['database', change.databaseId]];
+    case 'notifications':
+      return [['notifications']];
     case 'members':
     case 'access':
-      return [...PAGES, ['database'], ['share'], ['workspaces'], ['accounts'], ['members']];
+      return [
+        ...PAGES,
+        ['database'],
+        ['share'],
+        ['workspaces'],
+        ['accounts'],
+        ['members'],
+        ['people'],
+        ['notifications'],
+      ];
   }
 }
 
@@ -66,7 +77,7 @@ export function useLiveUpdates({ userId, workspaceId }: Identity) {
       onMessage: (message) => {
         if (message.type !== 'changed') return;
         refresher.add(staleKeys(message.change));
-        if (message.change.kind !== 'database') retryClosedRooms();
+        if (!['database', 'notifications'].includes(message.change.kind)) retryClosedRooms();
       },
       // Hisob so'rovi 401 oladi va login'ga olib boradi. Shu oynadan chiqilsa qayerga o'tishni logout hal qiladi
       onSignedOut: () => {

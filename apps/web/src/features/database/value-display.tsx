@@ -1,12 +1,27 @@
-import type { Property, PropertyValue } from '@nova/shared';
+import { type DateValue, isComplete, type Property, type PropertyValue } from '@nova/shared';
 import { cn } from '@/lib/utils';
+import { CheckMark } from './check-mark';
+import { DateText } from './date-text';
+import { FileThumbs } from './files/file-thumbs';
 import { OptionPill } from './option-pill';
-import { displayText } from './rows';
+import { PeopleList } from './person-pill';
+import { displayText, isPeople } from './rows';
 
 type Props = { property: Property; value: PropertyValue | undefined; wrap: boolean };
 
 export function ValueDisplay({ property, value, wrap }: Props) {
   if (value === undefined) return null;
+  if (property.type === 'status' && property.showAs === 'checkbox') {
+    return <CheckMark checked={isComplete(property, value)} />;
+  }
+  if (isPeople(property)) {
+    return (
+      <span className={cn('flex gap-x-2 gap-y-1 overflow-hidden', wrap && 'flex-wrap')}>
+        <PeopleList ids={value as string[]} />
+      </span>
+    );
+  }
+  if (property.type === 'files') return <FileThumbs ids={[value].flat().map(String)} wrap={wrap} />;
   const chosen = property.options.filter((o) => [value].flat().includes(o.id));
   if (chosen.length > 0) {
     return (
@@ -17,10 +32,14 @@ export function ValueDisplay({ property, value, wrap }: Props) {
       </span>
     );
   }
+  const text = wrap ? 'break-words whitespace-pre-wrap' : 'truncate';
+  if (typeof value === 'object' && !Array.isArray(value)) {
+    return <DateText property={property} date={value as DateValue} className={text} />;
+  }
   return (
     <span
       className={cn(
-        wrap ? 'break-words whitespace-pre-wrap' : 'truncate',
+        text,
         ['url', 'email', 'phone'].includes(property.type) &&
           'decoration-muted-foreground/50 underline underline-offset-2',
       )}

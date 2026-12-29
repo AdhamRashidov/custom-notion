@@ -66,6 +66,8 @@ export type AccountDto = Pick<UserDto, 'id' | 'name' | 'email'> & {
 
 /** So'rov qaysi hisob nomidan ekani; brauzerda bir nechta hisob ochiq bo'lishi mumkin. */
 export const ACTIVE_USER_HEADER = 'x-nova-user';
+/** `<img>` va `<video>` sarlavha yubora olmaydi: ularda hisob shu parametrda. */
+export const ACTIVE_USER_PARAM = 'user';
 
 /** Email kiritilgandan keyingi qadam. `code` bo'lsa kod allaqachon yuborilgan. */
 export type AuthStartDto = { next: 'password' | 'code' };

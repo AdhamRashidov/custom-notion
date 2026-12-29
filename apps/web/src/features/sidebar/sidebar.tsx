@@ -1,11 +1,13 @@
 'use client';
 
 import type { PageDto, PageSection } from '@nova/shared';
-import { MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Plus, SquarePen, Trash2 } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import { type ComponentProps, useEffect, useState } from 'react';
 import { ErrorState } from '@/components/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
+import { InboxButton, InboxPanel } from '@/features/inbox/inbox';
 import { ancestorsOf, childrenOf } from '@/features/pages/page-tree';
 import { useCreatePage, usePages } from '@/features/pages/use-pages';
 import { useWorkspaceRole } from '@/features/workspaces/use-workspaces';
@@ -16,11 +18,15 @@ import { PageRow } from './page-row';
 import { SearchDialog } from './search-dialog';
 import { SidebarFrame } from './sidebar-frame';
 import { CloseSidebarButton, toggleSidebar } from './sidebar-toggle';
+import { useIsMobile } from './use-is-mobile';
 import { TrashPopover } from './trash-popover';
 import { WorkspaceMenu } from './workspace-menu';
 
 export function Sidebar({ workspaceId }: { workspaceId: string }) {
   const [searching, setSearching] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const { sidebarOpen, closeSidebar } = useUiStore();
+  const isMobile = useIsMobile();
   const { data: pages, error, refetch } = usePages(workspaceId);
   const create = useCreatePage(workspaceId);
   useHotkey('k', () => setSearching((v) => !v));
@@ -36,7 +42,28 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
     <>
       <SearchDialog pages={pages ?? []} open={searching} onOpenChange={setSearching} />
       <SidebarFrame>
-        <CloseSidebarButton />
+        <div className="flex items-center">
+          <CloseSidebarButton />
+          <span className="flex-1" />
+          <InboxButton
+            workspaceId={workspaceId}
+            open={inboxOpen}
+            onClick={() => {
+              setInboxOpen(!inboxOpen);
+              if (isMobile) closeSidebar();
+            }}
+          />
+          {!isGuest && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="New page"
+              onClick={() => addPage(false)}
+            >
+              <SquarePen className="size-4" />
+            </Button>
+          )}
+        </div>
         <SearchButton onClick={() => setSearching(true)} />
         <div className="flex-1 overflow-y-auto">
           {!pages && error && <ErrorState error={error} onRetry={() => void refetch()} />}
@@ -64,6 +91,9 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
           <WorkspaceMenu workspaceId={workspaceId} />
         </div>
       </SidebarFrame>
+      {inboxOpen && (isMobile || sidebarOpen) && (
+        <InboxPanel workspaceId={workspaceId} onClose={() => setInboxOpen(false)} />
+      )}
     </>
   );
 }

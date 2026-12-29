@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { InviteDto, MemberDto, MemberRole, WorkspaceRole } from '@nova/shared';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import type { InviteDto, MemberDto, MemberRole, PersonDto, WorkspaceRole } from '@nova/shared';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { Database } from '../../../shared/infrastructure/database/database.js';
 import {
   users,
@@ -39,6 +39,14 @@ export class DrizzleMemberRepository extends MemberRepository {
       .innerJoin(users, eq(users.id, workspaceMembers.userId))
       .where(eq(workspaceMembers.workspaceId, workspaceId))
       .orderBy(asc(sql`lower(${users.name})`), asc(users.email));
+  }
+
+  async people(userIds: string[]): Promise<PersonDto[]> {
+    if (userIds.length === 0) return [];
+    return this.db.client
+      .select({ id: users.id, name: users.name })
+      .from(users)
+      .where(inArray(users.id, userIds));
   }
 
   async add(workspaceId: string, userId: string, role: WorkspaceRole): Promise<void> {

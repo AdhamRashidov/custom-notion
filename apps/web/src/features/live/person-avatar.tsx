@@ -10,7 +10,9 @@ function colorOf(userId: string): string {
   return `var(--option-${COLORS[sum % COLORS.length]})`;
 }
 
-export function PersonAvatar({ person, className }: { person: PersonHere; className?: string }) {
+type Props = { person: Pick<PersonHere, 'userId' | 'name'>; className?: string };
+
+export function PersonAvatar({ person, className }: Props) {
   return (
     <span
       className={cn('ring-background flex rounded-full ring-2', className)}

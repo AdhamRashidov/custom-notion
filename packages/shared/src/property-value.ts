@@ -2,6 +2,7 @@ import {
   type DateValue,
   hasOptions,
   isComputed,
+  type MoveOptionInput,
   OPTION_COLORS,
   type Property,
   type PropertyOption,
@@ -13,9 +14,37 @@ import {
 const isDate = (value: PropertyValue): value is DateValue =>
   typeof value === 'object' && !Array.isArray(value);
 
-/** Yangi qator va bo'sh katak holati: "To-do" guruhining birinchisi. */
-export const defaultStatus = ({ options }: Property): string | undefined =>
-  (options.find((o) => o.group === 'todo') ?? options[0])?.id;
+/** Variantning yangi joyi: tartib ham, guruh ham bitta amalda. */
+export function moveOption(
+  options: PropertyOption[],
+  id: string,
+  { afterId, group }: MoveOptionInput,
+): PropertyOption[] {
+  const moved = options.find((o) => o.id === id);
+  if (!moved || id === afterId) return options;
+  const others = options.filter((o) => o.id !== id);
+  const index = others.findIndex((o) => o.id === afterId) + 1;
+  return others.toSpliced(index, 0, { ...moved, ...(group && { group }) });
+}
+
+export const isComplete = ({ options }: Property, value: PropertyValue | undefined): boolean =>
+  options.some((o) => o.id === value && o.group === 'complete');
+
+/** Status belgilash katagi bo'lib ko'rsatilganda: belgilansa birinchi "Complete", olinsa undan boshqasi. */
+export function statusForCheck(property: Property, isChecked: boolean): string | undefined {
+  const { options } = property;
+  if (isChecked) return options.find((o) => o.group === 'complete')?.id;
+  const initial = defaultStatus(property);
+  return isComplete(property, initial) ? options.find((o) => o.group !== 'complete')?.id : initial;
+}
+
+/** Yangi qator va bo'sh katak holati. Tanlangani o'chirilgan bo'lsa "To-do" guruhining birinchisi. */
+export const defaultStatus = ({ options, defaultOptionId }: Property): string | undefined =>
+  (
+    options.find((o) => o.id === defaultOptionId) ??
+    options.find((o) => o.group === 'todo') ??
+    options[0]
+  )?.id;
 
 /**
  * Katakda ko'rinadigan qiymat: o'chirilgan variantlar tashlanadi, bo'sh Status o'z sukutini oladi.
@@ -33,6 +62,7 @@ export function readValue(property: Property, stored?: PropertyValue): PropertyV
 }
 
 function hasShapeOf(type: PropertyType, value: PropertyValue): boolean {
+  if (type === 'person' || type === 'files') return Array.isArray(value) && value.length > 0;
   if (type === 'date') return isDate(value);
   if (type === 'number') return typeof value === 'number';
   return typeof value === (type === 'checkbox' ? 'boolean' : 'string');
@@ -40,7 +70,8 @@ function hasShapeOf(type: PropertyType, value: PropertyValue): boolean {
 
 /** Qiymatning matn ko'rinishi: qidiruv, saralash va turni almashtirish shundan foydalanadi. */
 export function valueText(property: Property, value: PropertyValue | undefined): string {
-  if (value === undefined) return '';
+  // Odam va fayl nomlari bu yerda noma'lum, id'si esa hech kimga kerak emas
+  if (value === undefined || property.type === 'person' || property.type === 'files') return '';
   const optionName = (id: string) => property.options.find((o) => o.id === id)?.name ?? '';
   if (Array.isArray(value)) return value.map(optionName).join(', ');
   if (isDate(value)) return [value.start, value.end].filter(Boolean).join(' → ');
@@ -149,7 +180,9 @@ export function convertValues(
   };
 
   const convert = (value: PropertyValue) => {
-    if (isComputed(type)) return { value: undefined, isComplete: false };
+    if (isComputed(type) || type === 'person' || type === 'files') {
+      return { value: undefined, isComplete: false };
+    }
     if (!hasOptions(type)) {
       return { value: parseText(type, valueText(from, value)), isComplete: true };
     }
